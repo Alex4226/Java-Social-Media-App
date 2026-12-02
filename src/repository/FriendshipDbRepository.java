@@ -216,19 +216,6 @@ public class FriendshipDbRepository implements Repository<Tuple<Long, Long>, Fri
                 }
             }
 
-            if (friends.isEmpty() && pageable.getPageNumber() > 0) {
-                String countSql = "SELECT COUNT(*) AS count FROM friendships WHERE id1 = ? OR id2 = ?";
-                try (PreparedStatement countStmt = conn.prepareStatement(countSql)) {
-                    countStmt.setLong(1, userId);
-                    countStmt.setLong(2, userId);
-                    try (ResultSet countRs = countStmt.executeQuery()) {
-                        if (countRs.next()) {
-                            totalCount = countRs.getInt("count");
-                        }
-                    }
-                }
-            }
-
             return new Page<>(friends, totalCount);
 
         } catch (SQLException e) {
