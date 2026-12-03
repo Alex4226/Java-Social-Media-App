@@ -8,6 +8,10 @@ import repository.PagingRepository;
 import repository.Repository;
 import util.paging.Page;
 import util.paging.Pageable;
+import utils.events.ChangeEventType;
+import utils.events.EntityChangeEvent;
+import utils.observer.Observable;
+import utils.observer.Observer;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -19,10 +23,11 @@ import java.util.stream.StreamSupport;
  * Service class orchestrating social network business logic, user relationships,
  * and graph-based community analytics using Java 8 Stream API.
  */
-public class SocialNetworkService {
+public class SocialNetworkService implements Observable<EntityChangeEvent<User>> {
     private final Repository<Long, User> userRepo;
     private final Repository<Tuple<Long, Long>, Friendship> friendshipRepo;
     private Long currentUserId;
+    private final List<Observer<EntityChangeEvent<User>>> observers = new ArrayList<>();
 
     /**
      * Initializes the service with injected repositories for users and friendships,
@@ -100,6 +105,7 @@ public class SocialNetworkService {
         if (idToUse != null) {
             currentUserId++;
         }
+        notifyObservers(new EntityChangeEvent<User>(ChangeEventType.ADD, user));
         return user;
     }
 
@@ -130,8 +136,11 @@ public class SocialNetworkService {
         new ArrayList<>(existingUser.getFriends()).forEach(friend -> friend.removeFriend(existingUser));
         existingUser.getFriends().clear();
 
-        return userRepo.delete(id)
+        User deleted = userRepo.delete(id)
                 .orElseThrow(() -> new IllegalArgumentException("User with ID " + id + " does not exist!"));
+        notifyObservers(new EntityChangeEvent<User>(ChangeEventType.DELETE, deleted));
+
+        return deleted;
     }
 
     /**
@@ -399,5 +408,46 @@ public class SocialNetworkService {
      */
     public List<User> findUsersMatching(Predicate<User> filter) {
         return userRepo.findAll(filter);
+    }
+
+    @Override
+    public boolean addObserver(Observer<EntityChangeEvent<User>> o) {
+        return observers.add(o);
+    }
+
+    @Override
+    public boolean removeObserver(Observer<EntityChangeEvent<User>> o) {
+        return observers.remove(o);
+    }
+
+    @Override
+    public void notifyObservers(EntityChangeEvent<User> event) {
+        observers.forEach((elem) -> elem.update(event));
+    }
+
+    /**
+     * Updates the data of an existing user and notifies the observers with an
+     * {@link ChangeEventType#UPDATE} event containing both the new and the old state.
+     *
+     * @param id        identifier of the user to update
+     * @param firstName the new first name
+     * @param lastName  the new last name
+     * @param email     the new email address
+     * @return the updated User entity
+     * @throws IllegalArgumentException if no user exists with the given id
+     * @throws domain.validators.ValidationException if the new data violates validation constraints
+     */
+    public User updateUser(Long id, String firstName, String lastName, String email) {
+        User u = userRepo.find(id).orElseThrow(() -> new IllegalArgumentException("User with ID " + id + " does not exist!"));
+
+        User upuser = new User(id, firstName, lastName, email);
+
+        Optional<User> rez =  userRepo.update(upuser);
+        if (rez.isPresent()) {
+            throw new IllegalArgumentException("User not found!");
+        }
+
+        notifyObservers((new EntityChangeEvent<User>(ChangeEventType.UPDATE, upuser, u)));
+        return upuser;
     }
 }
