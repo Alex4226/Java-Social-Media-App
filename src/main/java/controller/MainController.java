@@ -4,11 +4,14 @@ import domain.User;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Scene;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.stage.Modality;
 import javafx.stage.Stage;
 import service.SocialNetworkService;
 import util.paging.Page;
@@ -16,6 +19,7 @@ import util.paging.Pageable;
 import utils.events.EntityChangeEvent;
 import utils.observer.Observer;
 
+import java.io.IOException;
 import java.util.stream.StreamSupport;
 
 /**
@@ -33,6 +37,8 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private TableColumn<User, String> colFirstName, colLastName, colEmail;
 
     @FXML
+    private Button btnEdit;
+    @FXML
     private Button btnDelete;
     @FXML
     private Button btnPrev;
@@ -49,7 +55,8 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private final ObservableList<User> model = FXCollections.observableArrayList();
 
     /**
-     * Configures the table columns and binds the table to the model list.
+     * Configures the table columns, binds the table to the model list
+     * and disables the edit and delete buttons while no user is selected.
      * <p>
      * Called by the {@code FXMLLoader} after the {@code @FXML} fields are injected,
      * before {@link #setService(SocialNetworkService, int)}, so the service must not be used here.
@@ -64,6 +71,9 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
         tableUsers.setItems(model);
 
         btnDelete.disableProperty().bind(
+                tableUsers.getSelectionModel().selectedItemProperty().isNull());
+
+        btnEdit.disableProperty().bind(
                 tableUsers.getSelectionModel().selectedItemProperty().isNull());
     }
 
@@ -106,6 +116,13 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
         btnNext.setDisable(currentPage == totalPages - 1);
     }
 
+    /**
+     * Deletes the selected user after the user confirms the deletion.
+     * <p>
+     * The table is not reloaded here: the service notifies this controller,
+     * which reloads the current page in {@link #update(EntityChangeEvent)}.
+     * An error message is shown if the user no longer exists.
+     */
     @FXML
     private void handleDelete() {
         User toDelete = tableUsers.getSelectionModel().getSelectedItem();
@@ -155,4 +172,44 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     public void update(EntityChangeEvent<User> event) {
         initModel();
     }
+
+    /**
+     * Opens the user form ({@code user-form.fxml}) in a modal window and waits until it is closed.
+     * <p>
+     * The form adds a new user when {@code user} is {@code null} and edits {@code user} otherwise.
+     * The table is refreshed by the service notification, not by this method.
+     *
+     * @param user the user to edit, or {@code null} to add a new user
+     */
+    private void showUserForm(User user) {
+        Stage stage = new Stage();
+        Stage owner = (Stage) tableUsers.getScene().getWindow();
+        try {
+            FXMLLoader loader = new FXMLLoader(MainController.class.getResource("/views/user-form.fxml"));
+            loader.load();
+            stage.setTitle(user == null ? "Adauga utilizator" : "Editeaza utilizator");
+            stage.setScene(new Scene(loader.getRoot()));
+            stage.initModality(Modality.WINDOW_MODAL);
+            stage.initOwner(owner);
+
+            UserFormController ctrl = loader.getController();
+            ctrl.setService(service, user);
+
+            stage.showAndWait();
+        } catch (IOException e) {
+            MessageAlert.showErrorMessage(owner, e.getMessage());
+        }
+    }
+
+    /**
+     * Opens the form for adding a new user.
+     */
+    @FXML
+    public void handleAdd() { showUserForm(null); }
+
+    /**
+     * Opens the form for editing the selected user.
+     */
+    @FXML
+    public void handleEdit() { showUserForm(tableUsers.getSelectionModel().getSelectedItem()); }
 }

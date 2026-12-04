@@ -22,12 +22,14 @@
     </TableView>
 
     <HBox spacing="10">
-        <Button fx:id="btnDelete" text="Șterge" onAction="#handleDelete"/>
+        <Button text="Adauga" onAction="#handleAdd"/>
+        <Button fx:id="btnEdit" text="Editeaza" onAction="#handleEdit"/>
+        <Button fx:id="btnDelete" text="Sterge" onAction="#handleDelete"/>
     </HBox>
 
     <HBox spacing="10" alignment="CENTER">
-        <Button fx:id="btnPrev" text="&lt; Înapoi" onAction="#handlePrev"/>
+        <Button fx:id="btnPrev" text="&lt; Inapoi" onAction="#handlePrev"/>
         <Label fx:id="lblPage" text="Pagina 1 din 1"/>
-        <Button fx:id="btnNext" text="Înainte &gt;" onAction="#handleNext"/>
+        <Button fx:id="btnNext" text="Inainte &gt;" onAction="#handleNext"/>
     </HBox>
 </VBox>
