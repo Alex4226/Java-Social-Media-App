@@ -1,5 +1,6 @@
 package repository;
 
+import domain.CererePrietenie;
 import domain.Friendship;
 import domain.Tuple;
 import domain.User;
@@ -98,6 +99,19 @@ public class RepositoryFactory {
         return Optional.ofNullable(friendshipRepoCreators.get(repoType))
                 .orElse(friendshipRepoCreators.get("memory"))
                 .apply(validator);
+    }
+
+    /**
+     * Creates the friend request repository. Friend requests are kept only in the database,
+     * so this always returns a {@link CererePrietenieDbRepository}, whatever {@code repository.type} is.
+     *
+     * @return the friend request repository, using the {@code db.*} properties
+     */
+    public Repository<Long, CererePrietenie> createFriendRequestRepository() {
+        String url = properties.getProperty("db.url").trim();
+        String user = properties.getProperty("db.user").trim();
+        String password = properties.getProperty("db.password").trim();
+        return new CererePrietenieDbRepository(url, user, password);
     }
 
     /**
