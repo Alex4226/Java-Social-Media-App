@@ -13,6 +13,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import service.FriendRequestService;
 import service.SocialNetworkService;
 import util.paging.Page;
 import util.paging.Pageable;
@@ -51,6 +52,8 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private int currentPage = 0;
     private int totalPages;
 
+    private FriendRequestService requestService;
+
     private SocialNetworkService service;
     private final ObservableList<User> model = FXCollections.observableArrayList();
 
@@ -75,6 +78,15 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
 
         btnEdit.disableProperty().bind(
                 tableUsers.getSelectionModel().selectedItemProperty().isNull());
+    }
+
+    public void setRequestService(FriendRequestService requestService) {
+        this.requestService = requestService;
+        requestService.addObserver( event -> reloadCurrentUserData() );
+    }
+
+    private void reloadCurrentUserData() {
+
     }
 
     /**

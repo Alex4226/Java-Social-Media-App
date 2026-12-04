@@ -34,7 +34,7 @@ public class StartApplication extends Application {
     @Override
     public void start(Stage stage) throws IOException {
         FXMLLoader loader = new FXMLLoader(StartApplication.class.getResource("/views/main-view.fxml"));
-        Scene scene = new Scene(loader.load(), 700, 450);
+        Scene scene = new Scene(loader.load(), 1100, 550);
         MainController controller = loader.getController();
 
         RepositoryFactory factory = new RepositoryFactory("config.properties");
@@ -43,6 +43,7 @@ public class StartApplication extends Application {
         FriendRequestService requestService = new FriendRequestService(factory.createFriendRequestRepository(), service);
 
         controller.setService(service, factory.getPageSize());
+        controller.setRequestService(requestService);
         stage.setTitle("Social Network");
         stage.setScene(scene);
         stage.show();
