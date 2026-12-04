@@ -9,6 +9,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.stage.Stage;
 import service.SocialNetworkService;
 import util.paging.Page;
 import util.paging.Pageable;
@@ -31,6 +32,8 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     @FXML
     private TableColumn<User, String> colFirstName, colLastName, colEmail;
 
+    @FXML
+    private Button btnDelete;
     @FXML
     private Button btnPrev;
     @FXML
@@ -59,6 +62,9 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
         colEmail.setCellValueFactory(new PropertyValueFactory<>("email"));
 
         tableUsers.setItems(model);
+
+        btnDelete.disableProperty().bind(
+                tableUsers.getSelectionModel().selectedItemProperty().isNull());
     }
 
     /**
@@ -98,6 +104,24 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
         btnPrev.setDisable(currentPage == 0);
 
         btnNext.setDisable(currentPage == totalPages - 1);
+    }
+
+    @FXML
+    private void handleDelete() {
+        User toDelete = tableUsers.getSelectionModel().getSelectedItem();
+
+        Stage owner = (Stage) tableUsers.getScene().getWindow();
+
+        boolean rez = MessageAlert.showConfirmation(owner, "Sterge utilizator", "Stergi utilizatorul " + toDelete.getFirstName() + " " + toDelete.getLastName() + "?");
+
+        if (rez) {
+            try {
+                service.removeUser(toDelete.getId());
+            } catch (IllegalArgumentException e) {
+                MessageAlert.showErrorMessage(owner, e.getMessage());
+            }
+        }
+
     }
 
     /**
