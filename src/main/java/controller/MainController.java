@@ -19,7 +19,6 @@ import utils.events.EntityChangeEvent;
 import utils.observer.Observer;
 
 import java.io.IOException;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.stream.StreamSupport;
 
@@ -69,7 +68,7 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private Button btnSend;
 
     @FXML
-    private Label lblCurrnetUser;
+    private Label lblCurrentUser;
     @FXML
     private Label lblFriendsPage;
 
@@ -81,6 +80,11 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private TableColumn<CererePrietenie, LocalDateTime> colRequestDate;
     @FXML
     private ComboBox<User> comboReceiver;
+
+    private User currentUser;
+    private final ObservableList<User> friendsModel = FXCollections.observableArrayList();
+    private int friendsPage = 0;
+    private int friendsTotalPages;
 
     private int pageSize;
     private int currentPage = 0;
@@ -112,6 +116,21 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
 
         btnEdit.disableProperty().bind(
                 tableUsers.getSelectionModel().selectedItemProperty().isNull());
+
+        colFriendFirstName.setCellValueFactory(new PropertyValueFactory<>("firstName"));
+        colFriendLastName.setCellValueFactory(new PropertyValueFactory<>("lastName"));
+        colFriendEmail.setCellValueFactory(new PropertyValueFactory<>("email"));
+
+        tableFriends.setItems(friendsModel);
+
+
+        tableUsers.getSelectionModel().selectedItemProperty().addListener(
+                (observable, oldUser, newUser) -> {
+                    User u = tableUsers.getSelectionModel().getSelectedItem();
+                    currentUser = u;
+                    friendsPage = 0;
+                    reloadCurrentUserData();
+                });
     }
 
     /**
@@ -133,7 +152,40 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
      * Reloads the friends and the received pending requests of the user selected in the table.
      */
     private void reloadCurrentUserData() {
+        User currUser = tableUsers.getSelectionModel().getSelectedItem();
+        if (currUser == null) {
+            lblCurrentUser.setText("Selecteaza un utilizator");
+        } else {
+            lblCurrentUser.setText(currUser.getFirstName() + " " + currUser.getLastName());
+        }
 
+        loadFriends();
+    }
+
+    private void loadFriends() {
+        if (currentUser == null) {
+            friendsModel.clear();
+            lblFriendsPage.setText("Pagina 1 din 1");
+            btnFriendsNext.setDisable(true);
+            btnFriendsPrev.setDisable(true);
+            return;
+        }
+
+        Page<User> page = service.getFriendsOnPage(currentUser.getId(), new Pageable(friendsPage, pageSize));
+        int total = page.getTotalNumberOfElements();
+        this.friendsTotalPages = Math.max(1, (total + pageSize - 1) / pageSize);
+        if (friendsPage >= friendsTotalPages) {
+            friendsPage = friendsTotalPages - 1;
+            page = service.getFriendsOnPage(currentUser.getId(), new Pageable(friendsPage, pageSize));
+        }
+
+        friendsModel.setAll(StreamSupport.stream(page.getElementsOnPage().spliterator(), false).toList());
+
+        lblFriendsPage.setText("Pagina " + (friendsPage + 1) + " din " + friendsTotalPages);
+
+        btnFriendsPrev.setDisable(friendsPage == 0);
+
+        btnFriendsNext.setDisable(friendsPage == friendsTotalPages - 1);
     }
 
     /**
@@ -273,10 +325,20 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     public void handleEdit() { showUserForm(tableUsers.getSelectionModel().getSelectedItem()); }
 
     @FXML
-    private void handleFriendsPrev() {}
+    private void handleFriendsPrev() {
+        if (friendsPage > 0) {
+            friendsPage--;
+        }
+        loadFriends();
+    }
 
     @FXML
-    private void handleFriendsNext() {}
+    private void handleFriendsNext() {
+        if (friendsTotalPages - 1 > friendsPage) {
+            friendsPage++;
+        }
+        loadFriends();
+    }
 
     @FXML
     private void handleAccept() {}
