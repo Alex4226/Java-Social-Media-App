@@ -14,6 +14,7 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 import repository.Repository;
 import repository.RepositoryFactory;
+import service.FriendRequestService;
 import service.SocialNetworkService;
 
 import java.io.IOException;
@@ -39,6 +40,8 @@ public class StartApplication extends Application {
         RepositoryFactory factory = new RepositoryFactory("config.properties");
 
         SocialNetworkService service = createService(factory);
+        FriendRequestService requestService = new FriendRequestService(factory.createFriendRequestRepository(), service);
+
         controller.setService(service, factory.getPageSize());
         stage.setTitle("Social Network");
         stage.setScene(scene);

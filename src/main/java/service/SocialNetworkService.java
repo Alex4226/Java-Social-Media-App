@@ -450,4 +450,15 @@ public class SocialNetworkService implements Observable<EntityChangeEvent<User>>
         notifyObservers((new EntityChangeEvent<User>(ChangeEventType.UPDATE, upuser, u)));
         return upuser;
     }
+
+    /**
+     * Checks whether two users are friends, in either order of the ids.
+     *
+     * @param id1 the id of the first user; must not be {@code null}
+     * @param id2 the id of the second user; must not be {@code null}
+     * @return {@code true} if a friendship between the two users exists
+     */
+    public boolean areFriends(Long id1, Long id2) {
+        return friendshipRepo.find( new Tuple<>(Math.min(id1, id2), Math.max(id1, id2))).isPresent();
+    }
 }
