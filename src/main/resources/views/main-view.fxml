@@ -3,33 +3,84 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
 
-<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
-      fx:controller="controller.MainController" spacing="10">
+<HBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="controller.MainController" spacing="20">
     <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
 
-    <Label text="Utilizatori" style="-fx-font-size: 16; -fx-font-weight: bold;"/>
+    <!-- Stanga: utilizatorii (CRUD + paginare) -->
+    <VBox spacing="10" HBox.hgrow="ALWAYS">
+        <Label text="Utilizatori" style="-fx-font-size: 16; -fx-font-weight: bold;"/>
 
-    <TableView fx:id="tableUsers" VBox.vgrow="ALWAYS">
-        <columns>
-            <TableColumn fx:id="colId" text="ID" prefWidth="60"/>
-            <TableColumn fx:id="colFirstName" text="Prenume" prefWidth="140"/>
-            <TableColumn fx:id="colLastName" text="Nume" prefWidth="140"/>
-            <TableColumn fx:id="colEmail" text="Email" prefWidth="220"/>
-        </columns>
-        <columnResizePolicy>
-            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
-        </columnResizePolicy>
-    </TableView>
+        <TableView fx:id="tableUsers" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="colId" text="ID" prefWidth="60"/>
+                <TableColumn fx:id="colFirstName" text="Prenume" prefWidth="140"/>
+                <TableColumn fx:id="colLastName" text="Nume" prefWidth="140"/>
+                <TableColumn fx:id="colEmail" text="Email" prefWidth="220"/>
+            </columns>
+            <columnResizePolicy>
+                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+            </columnResizePolicy>
+        </TableView>
 
-    <HBox spacing="10">
-        <Button text="Adauga" onAction="#handleAdd"/>
-        <Button fx:id="btnEdit" text="Editeaza" onAction="#handleEdit"/>
-        <Button fx:id="btnDelete" text="Sterge" onAction="#handleDelete"/>
-    </HBox>
+        <HBox spacing="10">
+            <Button text="Adauga" onAction="#handleAdd"/>
+            <Button fx:id="btnEdit" text="Editeaza" onAction="#handleEdit"/>
+            <Button fx:id="btnDelete" text="Sterge" onAction="#handleDelete"/>
+        </HBox>
 
-    <HBox spacing="10" alignment="CENTER">
-        <Button fx:id="btnPrev" text="&lt; Inapoi" onAction="#handlePrev"/>
-        <Label fx:id="lblPage" text="Pagina 1 din 1"/>
-        <Button fx:id="btnNext" text="Inainte &gt;" onAction="#handleNext"/>
-    </HBox>
-</VBox>
+        <HBox spacing="10" alignment="CENTER">
+            <Button fx:id="btnPrev" text="&lt; Inapoi" onAction="#handlePrev"/>
+            <Label fx:id="lblPage" text="Pagina 1 din 1"/>
+            <Button fx:id="btnNext" text="Inainte &gt;" onAction="#handleNext"/>
+        </HBox>
+    </VBox>
+
+    <Separator orientation="VERTICAL"/>
+
+    <!-- Dreapta: datele utilizatorului curent (cel selectat in tabel) -->
+    <VBox spacing="8" prefWidth="420">
+        <Label fx:id="lblCurrentUser" text="Selecteaza un utilizator"
+               style="-fx-font-size: 16; -fx-font-weight: bold;"/>
+
+        <Label text="Prieteni" style="-fx-font-weight: bold;"/>
+        <TableView fx:id="tableFriends" prefHeight="130">
+            <columns>
+                <TableColumn fx:id="colFriendFirstName" text="Prenume" prefWidth="110"/>
+                <TableColumn fx:id="colFriendLastName" text="Nume" prefWidth="110"/>
+                <TableColumn fx:id="colFriendEmail" text="Email" prefWidth="180"/>
+            </columns>
+            <columnResizePolicy>
+                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+            </columnResizePolicy>
+            <placeholder><Label text="Niciun prieten"/></placeholder>
+        </TableView>
+        <HBox spacing="10" alignment="CENTER">
+            <Button fx:id="btnFriendsPrev" text="&lt;" onAction="#handleFriendsPrev"/>
+            <Label fx:id="lblFriendsPage" text="Pagina 1 din 1"/>
+            <Button fx:id="btnFriendsNext" text="&gt;" onAction="#handleFriendsNext"/>
+        </HBox>
+
+        <Label text="Cereri primite" style="-fx-font-weight: bold;"/>
+        <TableView fx:id="tableRequests" prefHeight="110">
+            <columns>
+                <TableColumn fx:id="colRequestFrom" text="De la" prefWidth="200"/>
+                <TableColumn fx:id="colRequestDate" text="Data" prefWidth="200"/>
+            </columns>
+            <columnResizePolicy>
+                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+            </columnResizePolicy>
+            <placeholder><Label text="Nicio cerere in asteptare"/></placeholder>
+        </TableView>
+        <HBox spacing="10">
+            <Button fx:id="btnAccept" text="Accepta" onAction="#handleAccept"/>
+            <Button fx:id="btnReject" text="Respinge" onAction="#handleReject"/>
+        </HBox>
+
+        <Label text="Trimite cerere" style="-fx-font-weight: bold;"/>
+        <HBox spacing="10">
+            <ComboBox fx:id="comboReceiver" promptText="Alege destinatarul" prefWidth="260"/>
+            <Button fx:id="btnSend" text="Trimite" onAction="#handleSendRequest"/>
+        </HBox>
+    </VBox>
+</HBox>

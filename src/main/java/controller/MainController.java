@@ -1,16 +1,14 @@
 package controller;
 
+import domain.CererePrietenie;
 import domain.User;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
+import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import service.FriendRequestService;
@@ -21,6 +19,8 @@ import utils.events.EntityChangeEvent;
 import utils.observer.Observer;
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.stream.StreamSupport;
 
 /**
@@ -47,6 +47,40 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private Button btnNext;
     @FXML
     private Label lblPage;
+
+    @FXML
+    private TableView<User> tableFriends;
+    @FXML
+    private TableColumn<User, String> colFriendFirstName;
+    @FXML
+    private TableColumn<User, String> colFriendLastName;
+    @FXML
+    private TableColumn<User, String> colFriendEmail;
+
+    @FXML
+    private Button btnFriendsPrev;
+    @FXML
+    private Button btnFriendsNext;
+    @FXML
+    private Button btnAccept;
+    @FXML
+    private Button btnReject;
+    @FXML
+    private Button btnSend;
+
+    @FXML
+    private Label lblCurrnetUser;
+    @FXML
+    private Label lblFriendsPage;
+
+    @FXML
+    private TableView<CererePrietenie> tableRequests;
+    @FXML
+    private TableColumn<CererePrietenie, String> colRequestFrom;
+    @FXML
+    private TableColumn<CererePrietenie, LocalDateTime> colRequestDate;
+    @FXML
+    private ComboBox<User> comboReceiver;
 
     private int pageSize;
     private int currentPage = 0;
@@ -80,11 +114,24 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
                 tableUsers.getSelectionModel().selectedItemProperty().isNull());
     }
 
+    /**
+     * Sets the friend request service and registers an observer on it, so the data of the
+     * current user (friends and received requests) is reloaded after every change to the requests.
+     * <p>
+     * The observer is a lambda because this class already implements
+     * {@code Observer<EntityChangeEvent<User>>}; because of type erasure it cannot also implement
+     * {@code Observer<EntityChangeEvent<CererePrietenie>>}.
+     *
+     * @param requestService the friend request service
+     */
     public void setRequestService(FriendRequestService requestService) {
         this.requestService = requestService;
         requestService.addObserver( event -> reloadCurrentUserData() );
     }
 
+    /**
+     * Reloads the friends and the received pending requests of the user selected in the table.
+     */
     private void reloadCurrentUserData() {
 
     }
@@ -224,4 +271,19 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
      */
     @FXML
     public void handleEdit() { showUserForm(tableUsers.getSelectionModel().getSelectedItem()); }
+
+    @FXML
+    private void handleFriendsPrev() {}
+
+    @FXML
+    private void handleFriendsNext() {}
+
+    @FXML
+    private void handleAccept() {}
+
+    @FXML
+    private void handleReject() {}
+
+    @FXML
+    private void handleSendRequest() {}
 }
