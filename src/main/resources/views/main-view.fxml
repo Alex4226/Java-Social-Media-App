@@ -20,4 +20,14 @@
             <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
         </columnResizePolicy>
     </TableView>
+
+    <HBox spacing="10">
+        <Button fx:id="btnDelete" text="Șterge" onAction="#handleDelete"/>
+    </HBox>
+
+    <HBox spacing="10" alignment="CENTER">
+        <Button fx:id="btnPrev" text="&lt; Înapoi" onAction="#handlePrev"/>
+        <Label fx:id="lblPage" text="Pagina 1 din 1"/>
+        <Button fx:id="btnNext" text="Înainte &gt;" onAction="#handleNext"/>
+    </HBox>
 </VBox>

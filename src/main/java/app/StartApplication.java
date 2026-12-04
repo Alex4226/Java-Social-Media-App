@@ -25,7 +25,7 @@ public class StartApplication extends Application {
 
     /**
      * Builds the service, loads the main window from its FXML file,
-     * gives the service to the window's controller and shows the window.
+     * gives the service and the page size to the window's controller and shows the window.
      *
      * @param stage the primary stage provided by the JavaFX runtime
      * @throws IOException if the FXML file cannot be loaded
@@ -35,8 +35,11 @@ public class StartApplication extends Application {
         FXMLLoader loader = new FXMLLoader(StartApplication.class.getResource("/views/main-view.fxml"));
         Scene scene = new Scene(loader.load(), 700, 450);
         MainController controller = loader.getController();
-        SocialNetworkService service = createService();
-        controller.setService(service);
+
+        RepositoryFactory factory = new RepositoryFactory("config.properties");
+
+        SocialNetworkService service = createService(factory);
+        controller.setService(service, factory.getPageSize());
         stage.setTitle("Social Network");
         stage.setScene(scene);
         stage.show();
@@ -55,9 +58,10 @@ public class StartApplication extends Application {
      * Creates the validators and the repositories (through {@link RepositoryFactory},
      * configured by {@code config.properties}) and builds the service on top of them.
      *
+     * @param factory the factory that creates the repositories
      * @return the social network service used by the GUI
      */
-    private SocialNetworkService createService() {
+    private SocialNetworkService createService(RepositoryFactory factory) {
         // Base validator from Lab 3 (unmodified strategy)
         Validator<User> baseUserValidator = new UserValidator();
 
@@ -77,8 +81,6 @@ public class StartApplication extends Application {
         Validator<User> composedUserValidator = baseUserValidator.andThen(nameCapitalizationValidator);
 
         Validator<Friendship> friendshipValidator = new FriendshipValidator();
-
-        RepositoryFactory factory = new RepositoryFactory("config.properties");
 
         Repository<Long, User> userRepository = factory.createUserRepository(composedUserValidator);
         Repository<Tuple<Long, Long>, Friendship> friendshipRepository = factory.createFriendshipRepository(friendshipValidator);
