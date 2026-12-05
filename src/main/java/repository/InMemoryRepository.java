@@ -3,7 +3,6 @@ package repository;
 import domain.Entity;
 import domain.validators.Validator;
 
-import javax.swing.text.html.Option;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
