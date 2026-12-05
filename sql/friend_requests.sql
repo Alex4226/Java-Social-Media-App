@@ -10,4 +10,10 @@ CREATE TABLE IF NOT EXISTS friend_requests (
     CHECK (from_id <> to_id)
 );
 
--- SELECT * FROM friend_requests ORDER BY id;
+-- Verificare (demo): cererile cu numele utilizatorilor si statusul
+-- SELECT r.id, uf.first_name || ' ' || uf.last_name AS de_la,
+--        ut.first_name || ' ' || ut.last_name AS catre, r.status, r.date
+-- FROM friend_requests r
+-- JOIN users uf ON uf.id = r.from_id
+-- JOIN users ut ON ut.id = r.to_id
+-- ORDER BY r.id;

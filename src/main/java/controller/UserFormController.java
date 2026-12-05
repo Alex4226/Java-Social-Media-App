@@ -6,6 +6,7 @@ import domain.validators.ValidationException;
 import javafx.fxml.FXML;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
+import repository.exceptions.RepositoryException;
 import service.SocialNetworkService;
 
 /**
@@ -46,8 +47,9 @@ public class UserFormController {
     /**
      * Adds or updates the user with the data from the fields and closes the window.
      * <p>
-     * If the data is invalid or the operation fails, an error message is shown
-     * and the window stays open so the data can be corrected.
+     * If the data is invalid ({@link ValidationException}), the database fails
+     * ({@link RepositoryException}) or the operation is not allowed ({@link IllegalArgumentException}),
+     * a specific error message is shown and the window stays open so the data can be corrected.
      */
     @FXML
     public void handleSave() {
@@ -64,10 +66,12 @@ public class UserFormController {
             }
             owner.close();
 
-        } catch (IllegalArgumentException e) {
-            MessageAlert.showErrorMessage(owner, "Eroare: " + e.getMessage());
         } catch (ValidationException e) {
             MessageAlert.showErrorMessage(owner, "Date invalide: " + e.getMessage());
+        } catch (RepositoryException e) {
+            MessageAlert.showErrorMessage(owner, "Eroare la baza de date: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            MessageAlert.showErrorMessage(owner, "Operatie invalida: " + e.getMessage());
         }
 
     }

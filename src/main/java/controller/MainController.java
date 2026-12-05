@@ -2,6 +2,8 @@ package controller;
 
 import domain.CererePrietenie;
 import domain.User;
+import domain.validators.ValidationException;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -11,6 +13,8 @@ import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.util.StringConverter;
+import repository.exceptions.RepositoryException;
 import service.FriendRequestService;
 import service.SocialNetworkService;
 import util.paging.Page;
@@ -19,7 +23,8 @@ import utils.events.EntityChangeEvent;
 import utils.observer.Observer;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.stream.StreamSupport;
 
 /**
@@ -27,6 +32,11 @@ import java.util.stream.StreamSupport;
  * <p>
  * Shows the users in a table and observes the {@link SocialNetworkService},
  * so the table is reloaded every time a user is added, removed or updated.
+ * <p>
+ * The user selected in the table is the current user. For the current user the right panel shows
+ * the friends (paginated) and the received pending friend requests, which can be accepted or rejected,
+ * and lets the current user send a friend request to another user. The controller also observes the
+ * {@link FriendRequestService}, so this panel is reloaded every time a request is sent or answered.
  */
 public class MainController implements Observer<EntityChangeEvent<User>> {
     @FXML
@@ -77,7 +87,7 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     @FXML
     private TableColumn<CererePrietenie, String> colRequestFrom;
     @FXML
-    private TableColumn<CererePrietenie, LocalDateTime> colRequestDate;
+    private TableColumn<CererePrietenie, String> colRequestDate;
     @FXML
     private ComboBox<User> comboReceiver;
 
@@ -85,6 +95,11 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private final ObservableList<User> friendsModel = FXCollections.observableArrayList();
     private int friendsPage = 0;
     private int friendsTotalPages;
+
+    private final ObservableList<CererePrietenie> requestModel = FXCollections.observableArrayList();
+    private final ObservableList<User> receiverModel = FXCollections.observableArrayList();
+
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private int pageSize;
     private int currentPage = 0;
@@ -96,8 +111,9 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private final ObservableList<User> model = FXCollections.observableArrayList();
 
     /**
-     * Configures the table columns, binds the table to the model list
-     * and disables the edit and delete buttons while no user is selected.
+     * Configures the columns of the three tables and the receiver combo box, binds them to their
+     * model lists, disables the buttons that need a selection while nothing is selected and
+     * listens to the selection of the users table, which gives the current user.
      * <p>
      * Called by the {@code FXMLLoader} after the {@code @FXML} fields are injected,
      * before {@link #setService(SocialNetworkService, int)}, so the service must not be used here.
@@ -123,11 +139,40 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
 
         tableFriends.setItems(friendsModel);
 
+        tableRequests.setItems(requestModel);
+
+        btnAccept.disableProperty().bind(`
+                tableRequests.getSelectionModel().selectedItemProperty().isNull());
+        btnReject.disableProperty().bind(
+                tableRequests.getSelectionModel().selectedItemProperty().isNull());
+        colRequestDate.setCellValueFactory(cellData ->
+                new SimpleStringProperty(cellData.getValue().getDate().format(DATE_FORMAT)));
+        colRequestFrom.setCellValueFactory(cellData -> {
+            CererePrietenie request = cellData.getValue();
+            String name = service.findUser(request.getFromId())
+                    .map(u -> u.getFirstName() + " " + u.getLastName())
+                    .orElse("?");
+            return new SimpleStringProperty(name);
+        });
+
+
+        comboReceiver.setItems(receiverModel);
+        comboReceiver.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(User user) {
+                return user == null ? "" : user.getFirstName() + " " + user.getLastName() + " (id " + user.getId() + ")";
+            }
+
+            @Override
+            public User fromString(String text) {
+                return null; // the combo box is not editable, so text is never converted back
+            }
+        });
+        btnSend.disableProperty().bind(comboReceiver.valueProperty().isNull());
 
         tableUsers.getSelectionModel().selectedItemProperty().addListener(
                 (observable, oldUser, newUser) -> {
-                    User u = tableUsers.getSelectionModel().getSelectedItem();
-                    currentUser = u;
+                    currentUser = newUser;
                     friendsPage = 0;
                     reloadCurrentUserData();
                 });
@@ -149,19 +194,63 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     }
 
     /**
-     * Reloads the friends and the received pending requests of the user selected in the table.
+     * Reloads the data of the current user: the name label, the friends, the received pending
+     * requests and the list of possible receivers for a new request.
+     * <p>
+     * Called when the selection in the users table changes and after every change to the requests.
      */
     private void reloadCurrentUserData() {
-        User currUser = tableUsers.getSelectionModel().getSelectedItem();
-        if (currUser == null) {
+        if (currentUser == null) {
             lblCurrentUser.setText("Selecteaza un utilizator");
         } else {
-            lblCurrentUser.setText(currUser.getFirstName() + " " + currUser.getLastName());
+            lblCurrentUser.setText(currentUser.getFirstName() + " " + currentUser.getLastName());
         }
 
-        loadFriends();
+        runSafely(() -> {
+            loadFriends();
+            loadRequests();
+            loadReceivers();
+        });
     }
 
+    /**
+     * Loads the pending friend requests received by the current user into the requests table.
+     * If no user is selected, the table is cleared.
+     */
+    private void loadRequests() {
+        if (currentUser == null) {
+            requestModel.clear();
+            return;
+        }
+        requestModel.setAll(requestService.getPendingRequestsFor(currentUser.getId()));
+    }
+
+    /**
+     * Loads all the users except the current one into the receiver combo box and clears its selection.
+     * If no user is selected, the combo box is emptied, which also disables the send button.
+     * <p>
+     * Friends and users with a pending request are kept in the list on purpose:
+     * the service refuses such requests and the GUI shows its message.
+     */
+    private void loadReceivers() {
+        comboReceiver.setValue(null);
+        if (currentUser == null) {
+            receiverModel.clear();
+            return;
+        }
+        List<User> others = StreamSupport.stream(service.getAllUsers().spliterator(), false)
+                .filter(u -> !u.getId().equals(currentUser.getId()))
+                .toList();
+        receiverModel.setAll(others);
+    }
+
+    /**
+     * Loads the current page of friends of the current user into the friends table.
+     * <p>
+     * If no user is selected, the table is cleared and both navigation buttons are disabled.
+     * Otherwise the number of pages is recomputed; if the current page no longer exists,
+     * moves to the last existing page. Also updates the page label and the navigation buttons.
+     */
     private void loadFriends() {
         if (currentUser == null) {
             friendsModel.clear();
@@ -199,7 +288,7 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
         this.service = service;
         this.pageSize = pageSize;
         service.addObserver(this);
-        initModel();
+        runSafely(this::initModel);
     }
 
     /**
@@ -232,7 +321,7 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
      * <p>
      * The table is not reloaded here: the service notifies this controller,
      * which reloads the current page in {@link #update(EntityChangeEvent)}.
-     * An error message is shown if the user no longer exists.
+     * Errors are shown with {@link #runSafely(Runnable)}.
      */
     @FXML
     private void handleDelete() {
@@ -243,11 +332,7 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
         boolean rez = MessageAlert.showConfirmation(owner, "Sterge utilizator", "Stergi utilizatorul " + toDelete.getFirstName() + " " + toDelete.getLastName() + "?");
 
         if (rez) {
-            try {
-                service.removeUser(toDelete.getId());
-            } catch (IllegalArgumentException e) {
-                MessageAlert.showErrorMessage(owner, e.getMessage());
-            }
+            runSafely(() -> service.removeUser(toDelete.getId()));
         }
 
     }
@@ -260,7 +345,7 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
         if (currentPage > 0) {
             currentPage--;
         }
-        initModel();
+        runSafely(this::initModel);
     }
 
     /**
@@ -271,17 +356,21 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
         if (currentPage < totalPages - 1) {
             currentPage++;
         }
-        initModel();
+        runSafely(this::initModel);
     }
 
     /**
-     * Called by the service after a change to the users; reloads the table.
+     * Called by the service after a change to the users; reloads the users table and the list of
+     * possible receivers (a user may have been added, renamed or deleted).
      *
      * @param event the event describing the change
      */
     @Override
     public void update(EntityChangeEvent<User> event) {
-        initModel();
+        runSafely(() -> {
+            initModel();
+            loadReceivers();
+        });
     }
 
     /**
@@ -324,28 +413,94 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     @FXML
     public void handleEdit() { showUserForm(tableUsers.getSelectionModel().getSelectedItem()); }
 
+    /**
+     * Shows the previous page of friends of the current user, if there is one.
+     */
     @FXML
     private void handleFriendsPrev() {
         if (friendsPage > 0) {
             friendsPage--;
         }
-        loadFriends();
+        runSafely(this::loadFriends);
     }
 
+    /**
+     * Shows the next page of friends of the current user, if there is one.
+     */
     @FXML
     private void handleFriendsNext() {
         if (friendsTotalPages - 1 > friendsPage) {
             friendsPage++;
         }
-        loadFriends();
+        runSafely(this::loadFriends);
     }
 
+    /**
+     * Accepts the selected friend request in the name of the current user.
+     * <p>
+     * Nothing is reloaded here: the request service notifies an {@code UPDATE} event and the
+     * observer registered in {@link #setRequestService(FriendRequestService)} reloads the friends
+     * and the requests of the current user.
+     */
     @FXML
-    private void handleAccept() {}
+    private void handleAccept() {
+        CererePrietenie request = tableRequests.getSelectionModel().getSelectedItem();
+        runSafely(() -> requestService.acceptRequest(request.getId(), currentUser.getId()));
+    }
 
+    /**
+     * Rejects the selected friend request in the name of the current user.
+     * The requests table is reloaded by the request service notification.
+     */
     @FXML
-    private void handleReject() {}
+    private void handleReject() {
+        CererePrietenie request = tableRequests.getSelectionModel().getSelectedItem();
+        runSafely(() -> requestService.rejectRequest(request.getId(), currentUser.getId()));
+    }
 
+    /**
+     * Sends a friend request from the current user to the user chosen in the combo box
+     * and confirms it with an information message. If the service refuses the request
+     * (already friends, a pending request in either direction), its message is shown instead.
+     */
     @FXML
-    private void handleSendRequest() {}
+    private void handleSendRequest() {
+        User receiver = comboReceiver.getValue();
+        runSafely(() -> {
+            requestService.sendRequest(currentUser.getId(), receiver.getId());
+            MessageAlert.showMessage(getOwner(), Alert.AlertType.INFORMATION, "Cerere trimisa",
+                    "Cererea catre " + receiver.getFirstName() + " " + receiver.getLastName() + " a fost trimisa.");
+        });
+    }
+
+    /**
+     * Runs an action and shows a specific error message for each kind of exception it can throw:
+     * invalid data, a database error or an operation that is not allowed.
+     * No stack trace is printed and other exceptions are not caught.
+     *
+     * @param action the action to run, usually a call to a service
+     */
+    private void runSafely(Runnable action) {
+        try {
+            action.run();
+        } catch (ValidationException e) {
+            MessageAlert.showErrorMessage(getOwner(), "Date invalide: " + e.getMessage());
+        } catch (RepositoryException e) {
+            MessageAlert.showErrorMessage(getOwner(), "Eroare la baza de date: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            MessageAlert.showErrorMessage(getOwner(), "Operatie invalida: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Returns the main window, used as the owner of the dialogs.
+     *
+     * @return the main window, or {@code null} if it is not shown yet
+     */
+    private Stage getOwner() {
+        if (tableUsers.getScene() == null) {
+            return null;
+        }
+        return (Stage) tableUsers.getScene().getWindow();
+    }
 }

@@ -410,16 +410,33 @@ public class SocialNetworkService implements Observable<EntityChangeEvent<User>>
         return userRepo.findAll(filter);
     }
 
+    /**
+     * Registers an observer that is notified after every change to the users.
+     *
+     * @param o the observer to add
+     * @return {@code true} if the observer was added
+     */
     @Override
     public boolean addObserver(Observer<EntityChangeEvent<User>> o) {
         return observers.add(o);
     }
 
+    /**
+     * Removes a registered observer.
+     *
+     * @param o the observer to remove
+     * @return {@code true} if the observer was registered
+     */
     @Override
     public boolean removeObserver(Observer<EntityChangeEvent<User>> o) {
         return observers.remove(o);
     }
 
+    /**
+     * Sends an event to all registered observers.
+     *
+     * @param event the change that happened
+     */
     @Override
     public void notifyObservers(EntityChangeEvent<User> event) {
         observers.forEach((elem) -> elem.update(event));

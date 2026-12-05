@@ -52,10 +52,22 @@ Retea de Socializare - Persistenta Relationala (PostgreSQL & JDBC)
   users(
       id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
       first_name VARCHAR NOT NULL,
-      last_name VARCHAR NOT NULL
+      last_name VARCHAR NOT NULL,
+      email VARCHAR
   )
   * Nota: ID-ul este generat exclusiv de PostgreSQL prin coloana IDENTITY si
     recuperat la inserare prin Statement.RETURN_GENERATED_KEYS / RETURNING id.
+
+- Tabela 'friend_requests' (Lab 7, script: sql/friend_requests.sql):
+  friend_requests(
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      from_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      to_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status VARCHAR(10) NOT NULL DEFAULT 'PENDING'
+             CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+      date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CHECK (from_id <> to_id)
+  )
 
 - Tabela 'friendships':
   friendships(
@@ -110,4 +122,59 @@ c) Respectarea contractului Repository<ID, E>:
 5. TRATAREA EXCEPTIILOR SI DOCUMENTATIE
 ------------------------------------------------------------------------
 - Erorile JDBC (SQLException) sunt capturate in repository-uri si re-aruncate
-  incapsulate in
+  incapsulate in RepositoryException (exception chaining), fara a expune
+  detaliile JDBC straturilor superioare.
+
+
+========================================================================
+LABORATOR 7 - MAP: INTERFATA GRAFICA JAVAFX (MVC + OBSERVER)
+========================================================================
+
+1. CONFIGURARE
+------------------------------------------------------------------------
+- build.gradle: pluginul org.openjfx.javafxplugin (JavaFX 21.0.5, modulele
+  javafx.controls si javafx.fxml); application.mainClass = app.StartApplication.
+- module-info.java: modulul 'socialnetwork', cu 'opens controller to
+  javafx.fxml' si 'opens domain to javafx.base'.
+- Rulare: ./gradlew run (sau StartApplication din IntelliJ).
+- Ferestrele sunt in src/main/resources/views: main-view.fxml, user-form.fxml.
+
+2. ARHITECTURA
+------------------------------------------------------------------------
+- StartApplication construieste repository-urile (prin RepositoryFactory) si
+  service-urile (SocialNetworkService, FriendRequestService) si le da lui
+  MainController prin setteri (setService, setRequestService).
+- Controllerele apeleaza doar service-urile; nu contin SQL.
+- Observer: utils.observer (Observer, Observable) si utils.events
+  (EntityChangeEvent, ChangeEventType ADD/DELETE/UPDATE). Ambele service-uri
+  sunt Observable; MainController observa SocialNetworkService (implementeaza
+  Observer) si FriendRequestService (printr-un observer lambda, deoarece din
+  cauza type erasure o clasa nu poate implementa Observer de doua ori).
+
+3. FUNCTIONALITATI
+------------------------------------------------------------------------
+- Utilizatori: TableView paginat ('Pagina x din y', page.size din
+  config.properties); Adauga / Editeaza in fereastra modala user-form.fxml
+  (UserFormController primeste utilizatorul selectat sau null); Sterge cu
+  confirmare.
+- Utilizatorul selectat in tabel este utilizatorul curent. Panoul din dreapta
+  afiseaza: prietenii lui (paginat), cererile primite in asteptare (Accepta /
+  Respinge) si un ComboBox pentru trimiterea unei cereri noi.
+- Cereri de prietenie: CererePrietenie(id, fromId, toId, status, date),
+  enum Status (PENDING, APPROVED, REJECTED), CererePrietenieDbRepository
+  (JDBC), FriendRequestService cu regulile: nu catre sine, nu catre un
+  prieten, nu daca exista deja o cerere PENDING intre cei doi (in orice sens);
+  raspunde doar destinatarul, o singura data; la APPROVED se salveaza prietenia.
+
+4. TRATAREA EXCEPTIILOR
+------------------------------------------------------------------------
+- ValidationException, RepositoryException si IllegalArgumentException sunt
+  prinse separat in controllere (MainController.runSafely,
+  UserFormController.handleSave) si afisate cu MessageAlert, cu mesaj
+  specific; fara stack trace, fara catch gol, fara catch (Exception e).
+
+5. DEMONSTRATIE
+------------------------------------------------------------------------
+- O cerere aprobata (apare la prietenii ambilor), una respinsa, una duplicata
+  refuzata (mesaj de eroare); statusurile se verifica in pgAdmin cu
+  interogarea din sql/friend_requests.sql.
