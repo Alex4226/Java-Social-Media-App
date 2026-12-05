@@ -4,6 +4,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.stage.Stage;
 
+import java.net.URL;
 import java.util.Optional;
 
 /**
@@ -20,6 +21,7 @@ public class MessageAlert {
 
     /**
      * Shows a modal dialog and waits until the user closes it.
+     * The dialog uses the application stylesheet ({@code /css/style.css}).
      *
      * @param owner  the window that owns the dialog; the dialog is centered on it and blocks it
      * @param type   the kind of dialog (information, warning, error, confirmation)
@@ -31,6 +33,10 @@ public class MessageAlert {
         Alert a = new Alert(type, text);
         a.initOwner(owner);
         a.setHeaderText(header);
+        URL css = MessageAlert.class.getResource("/css/style.css");
+        if (css != null) {
+            a.getDialogPane().getStylesheets().add(css.toExternalForm());
+        }
         return a.showAndWait();
     }
 

@@ -34,7 +34,7 @@ public class StartApplication extends Application {
     @Override
     public void start(Stage stage) throws IOException {
         FXMLLoader loader = new FXMLLoader(StartApplication.class.getResource("/views/main-view.fxml"));
-        Scene scene = new Scene(loader.load(), 1100, 550);
+        Scene scene = new Scene(loader.load(), 1150, 640);
         MainController controller = loader.getController();
 
         RepositoryFactory factory = new RepositoryFactory("config.properties");

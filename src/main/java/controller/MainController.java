@@ -141,7 +141,7 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
 
         tableRequests.setItems(requestModel);
 
-        btnAccept.disableProperty().bind(`
+        btnAccept.disableProperty().bind(
                 tableRequests.getSelectionModel().selectedItemProperty().isNull());
         btnReject.disableProperty().bind(
                 tableRequests.getSelectionModel().selectedItemProperty().isNull());
