@@ -14,7 +14,7 @@ import java.util.Optional;
  * JDBC repository for friend requests, stored in the {@code friend_requests} table.
  * Each operation opens its own connection. SQL errors are wrapped in {@link RepositoryException}.
  */
-public class CererePrietenieDbRepository implements Repository<Long, CererePrietenie> {
+public class CererePrietenieDbRepository implements FriendRequestRepository {
     private final String url;
     private final String username;
     private final String password;
@@ -198,6 +198,54 @@ public class CererePrietenieDbRepository implements Repository<Long, CererePriet
             return Optional.of(entity);
         } catch (SQLException e) {
             throw new RepositoryException("Database error while updating cerere", e);
+        }
+    }
+
+    @Override
+    public boolean existsPendingBetween(Long id1, Long id2) {
+        if (id1 == null || id2 == null) {
+            throw new IllegalArgumentException("Ids must not be null!");
+        }
+
+        String sql = "SELECT EXISTS (\n" +
+                "    SELECT 1 FROM friend_requests\n" +
+                "    WHERE status = 'PENDING'\n" +
+                "      AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))\n" +
+                ")";
+
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setLong(1, id1);
+            stmt.setLong(2, id2);
+            stmt.setLong(3, id2);
+            stmt.setLong(4, id1);
+            try (ResultSet rs = stmt.executeQuery()) {
+                rs.next();
+                return rs.getBoolean(1);
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while finding cerere prietenie", e);
+        }
+    }
+
+    @Override
+    public List<CererePrietenie> findPendingTo(Long userId) {
+        List<CererePrietenie> cereri = new ArrayList<>();
+        String sql = "SELECT id, from_id, to_id, status, date\n" +
+                "FROM friend_requests\n" +
+                "WHERE to_id = ? AND status = 'PENDING'\n" +
+                "ORDER BY date DESC";
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setLong(1, userId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    cereri.add(extractCerere(rs));
+                }
+                return cereri;
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while finding cereri", e);
         }
     }
 }
