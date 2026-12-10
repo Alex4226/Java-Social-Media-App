@@ -11,6 +11,7 @@
     <!-- Stanga: utilizatorii (CRUD + paginare) -->
     <VBox spacing="10" HBox.hgrow="ALWAYS" styleClass="card">
         <Label text="Utilizatori" styleClass="title"/>
+        <TextField fx:id="txtSearchUsers" promptText="Cauta dupa id sau inceput de nume + Enter (gol + Enter = toti)" onAction="#handleSearchUsers"/>
 
         <TableView fx:id="tableUsers" VBox.vgrow="ALWAYS">
             <columns>

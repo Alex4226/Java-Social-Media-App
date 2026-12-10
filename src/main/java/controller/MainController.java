@@ -56,6 +56,8 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private Button btnNext;
     @FXML
     private Label lblPage;
+    @FXML
+    private TextField txtSearchUsers;
 
     @FXML
     private TableView<User> tableFriends;
@@ -106,6 +108,9 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
 
     private int pageSize;
     private int currentPage = 0;
+    private static final int SEARCH_LIMIT = 20;
+    /** The text of the current users search; empty when the table shows the pages of all users. */
+    private String userSearch = "";
     private int totalPages;
 
     private FriendRequestService requestService;
@@ -289,13 +294,19 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     }
 
     /**
-     * Loads the current page of users from the service into the model list shown by the table.
+     * Loads the users shown by the table: the search results if a search is active,
+     * otherwise the current page of all the users.
      * <p>
-     * Recomputes the number of pages; if the current page no longer exists (for example after
-     * the last user of the last page was deleted), moves to the last existing page.
+     * For the pages, recomputes the number of pages; if the current page no longer exists (for example
+     * after the last user of the last page was deleted), moves to the last existing page.
      * Also updates the page label and enables or disables the navigation buttons.
      */
     private void initModel() {
+        if (!userSearch.isEmpty()) {
+            loadSearchResults();
+            return;
+        }
+
         Page<User> page = service.getUsersOnPage(new Pageable(this.currentPage, this.pageSize));
         int total = page.getTotalNumberOfElements();
         this.totalPages = Math.max(1, (total + pageSize - 1) / pageSize);
@@ -311,6 +322,37 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
         btnPrev.setDisable(currentPage == 0);
 
         btnNext.setDisable(currentPage == totalPages - 1);
+    }
+
+    /**
+     * Loads the results of the current users search into the table.
+     * <p>
+     * A text made only of digits is an id: the table shows that user, if it exists.
+     * Any other text is the beginning of a full name: the table shows at most {@value #SEARCH_LIMIT}
+     * users whose name starts with it. The navigation buttons are disabled while a search is shown.
+     */
+    private void loadSearchResults() {
+        List<User> found;
+        if (userSearch.matches("\\d{1,18}")) {
+            found = service.findUser(Long.parseLong(userSearch)).stream().toList();
+        } else {
+            found = service.searchUsers(userSearch, SEARCH_LIMIT);
+        }
+
+        model.setAll(found);
+        lblPage.setText("Rezultatele cautarii: " + found.size());
+        btnPrev.setDisable(true);
+        btnNext.setDisable(true);
+    }
+
+    /**
+     * Starts a users search with the text from the search field (when Enter is pressed in it).
+     * An empty field ends the search, and the table shows again the page of all users it showed before.
+     */
+    @FXML
+    private void handleSearchUsers() {
+        userSearch = txtSearchUsers.getText() == null ? "" : txtSearchUsers.getText().trim();
+        runSafely(this::initModel);
     }
 
     /**
