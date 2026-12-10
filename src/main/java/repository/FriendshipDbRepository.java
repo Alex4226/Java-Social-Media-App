@@ -171,7 +171,12 @@ public class FriendshipDbRepository implements Repository<Tuple<Long, Long>, Fri
     }
 
     /**
-     * Retrieves a paginated list of friends for a given user using a single SQL JOIN query.
+     * Retrieves a paginated list of friends for a given user using a single SQL query.
+     * <p>
+     * The friend ids are taken with two simple conditions joined by {@code UNION ALL}:
+     * {@code id1 = ?} uses the primary key {@code (id1, id2)} and {@code id2 = ?} uses the index
+     * {@code friendships_id2_idx}, so only the rows of this user are read. The total number of
+     * friends comes from {@code COUNT(*) OVER()} in the same query.
      *
      * @param userId   the ID of the user whose friends are retrieved, must not be null
      * @param pageable pagination parameters specifying page number and page size, must not be null
@@ -189,9 +194,10 @@ public class FriendshipDbRepository implements Repository<Tuple<Long, Long>, Fri
         int offset = pageable.getPageNumber() * pageable.getPageSize();
 
         String sql = "SELECT u.id, u.first_name, u.last_name, u.email, COUNT(*) OVER() AS total_count " +
-                "FROM users u " +
-                "JOIN friendships f ON (u.id = f.id1 OR u.id = f.id2) " +
-                "WHERE (f.id1 = ? OR f.id2 = ?) AND u.id != ? " +
+                "FROM (SELECT id2 AS friend_id FROM friendships WHERE id1 = ? " +
+                "      UNION ALL " +
+                "      SELECT id1 AS friend_id FROM friendships WHERE id2 = ?) f " +
+                "JOIN users u ON u.id = f.friend_id " +
                 "ORDER BY u.id " +
                 "LIMIT ? OFFSET ?";
 
@@ -200,9 +206,8 @@ public class FriendshipDbRepository implements Repository<Tuple<Long, Long>, Fri
 
             stmt.setLong(1, userId);
             stmt.setLong(2, userId);
-            stmt.setLong(3, userId);
-            stmt.setInt(4, pageable.getPageSize());
-            stmt.setInt(5, offset);
+            stmt.setInt(3, pageable.getPageSize());
+            stmt.setInt(4, offset);
 
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {

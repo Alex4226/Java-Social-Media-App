@@ -96,8 +96,11 @@ public class SocialNetworkService implements Observable<EntityChangeEvent<User>>
     }
 
     /**
-     * Removes a user and cascades the removal over all connected friendships using Streams,
-     * maintaining bidirectional friendship list consistency in memory.
+     * Removes a user together with all the friendships of the user.
+     * <p>
+     * In the database the friendships and the friend requests of the user are deleted by the
+     * database itself ({@code ON DELETE CASCADE} on the foreign keys), so nothing is loaded here.
+     * The other repositories have no cascade, so their friendships of the user are deleted first.
      *
      * @param id identifier of the user to remove
      * @return the removed User entity
@@ -108,19 +111,18 @@ public class SocialNetworkService implements Observable<EntityChangeEvent<User>>
             throw new IllegalArgumentException("ID must not be null!");
         }
 
-        User existingUser = findUser(id)
+        findUser(id)
                 .orElseThrow(() -> new IllegalArgumentException("User with ID " + id + " does not exist!"));
 
-        // Cascade deletion in the persistence repository first (respects FK constraints)
-        toStream(friendshipRepo.getAll())
-                .filter(f -> f.getLeftId().equals(id) || f.getRightId().equals(id))
-                .map(Friendship::getId)
-                .collect(Collectors.toList())
-                .forEach(friendshipRepo::delete);
-
-        // Clean memory references from remaining friends
-        new ArrayList<>(existingUser.getFriends()).forEach(friend -> friend.removeFriend(existingUser));
-        existingUser.getFriends().clear();
+        // In the database ON DELETE CASCADE deletes the friendships and the requests of the user.
+        // The memory and file repositories have no cascade, so their friendships are deleted here.
+        if (!(userRepo instanceof UserDbRepository)) {
+            toStream(friendshipRepo.getAll())
+                    .filter(f -> f.getLeftId().equals(id) || f.getRightId().equals(id))
+                    .map(Friendship::getId)
+                    .collect(Collectors.toList())
+                    .forEach(friendshipRepo::delete);
+        }
 
         User deleted = userRepo.delete(id)
                 .orElseThrow(() -> new IllegalArgumentException("User with ID " + id + " does not exist!"));
