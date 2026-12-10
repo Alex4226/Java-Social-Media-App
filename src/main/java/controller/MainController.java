@@ -91,6 +91,9 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     @FXML
     private ComboBox<User> comboReceiver;
 
+    @FXML
+    private TextField txtSearchReceiver;
+
     private User currentUser;
     private final ObservableList<User> friendsModel = FXCollections.observableArrayList();
     private int friendsPage = 0;
@@ -226,22 +229,16 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     }
 
     /**
-     * Loads all the users except the current one into the receiver combo box and clears its selection.
-     * If no user is selected, the combo box is emptied, which also disables the send button.
+     * Resets the receiver search: clears the search field, the combo box and its selection,
+     * which also disables the send button.
      * <p>
-     * Friends and users with a pending request are kept in the list on purpose:
-     * the service refuses such requests and the GUI shows its message.
+     * No users are loaded here: with hundreds of thousands of users the list is filled only
+     * by a search ({@link #handleSearchReceivers()}).
      */
     private void loadReceivers() {
         comboReceiver.setValue(null);
-        if (currentUser == null) {
-            receiverModel.clear();
-            return;
-        }
-        List<User> others = StreamSupport.stream(service.getAllUsers().spliterator(), false)
-                .filter(u -> !u.getId().equals(currentUser.getId()))
-                .toList();
-        receiverModel.setAll(others);
+        receiverModel.clear();
+        txtSearchReceiver.clear();
     }
 
     /**
@@ -470,6 +467,29 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
             requestService.sendRequest(currentUser.getId(), receiver.getId());
             MessageAlert.showMessage(getOwner(), Alert.AlertType.INFORMATION, "Cerere trimisa",
                     "Cererea catre " + receiver.getFirstName() + " " + receiver.getLastName() + " a fost trimisa.");
+        });
+    }
+
+    /**
+     * Searches the possible receivers by the beginning of their full name (when Enter is pressed
+     * in the search field) and shows at most 20 of them in the combo box, without the current user.
+     * <p>
+     * Friends and users with a pending request are kept in the list on purpose:
+     * the service refuses such requests and the GUI shows its message.
+     * If nothing is found, an information message is shown.
+     */
+    @FXML
+    private void handleSearchReceivers() {
+        if (currentUser == null) {
+            return;
+        }
+
+        runSafely(() -> {
+            receiverModel.setAll(service.searchUsers(txtSearchReceiver.getText(), 20).stream().filter((user) -> !currentUser.equals(user)).toList());
+            comboReceiver.show();
+            if (receiverModel.isEmpty()) {
+                MessageAlert.showMessage(getOwner(), Alert.AlertType.INFORMATION, "Rezultat cautare", "Niciun utilizator gasit");
+            }
         });
     }
 

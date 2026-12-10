@@ -76,6 +76,7 @@
 
         <Label text="TRIMITE CERERE" styleClass="section"/>
         <HBox spacing="8" alignment="CENTER_LEFT">
+            <TextField fx:id="txtSearchReceiver" promptText="Cauta dupa nume + Enter" onAction="#handleSearchReceivers" prefWidth="170"/>
             <ComboBox fx:id="comboReceiver" promptText="Alege destinatarul" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
             <Button fx:id="btnSend" text="Trimite" onAction="#handleSendRequest" styleClass="primary"/>
         </HBox>

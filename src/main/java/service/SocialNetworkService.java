@@ -6,6 +6,7 @@ import domain.User;
 import repository.FriendshipDbRepository;
 import repository.PagingRepository;
 import repository.Repository;
+import repository.UserDbRepository;
 import util.paging.Page;
 import util.paging.Pageable;
 import utils.events.ChangeEventType;
@@ -143,12 +144,25 @@ public class SocialNetworkService implements Observable<EntityChangeEvent<User>>
     }
 
     /**
-     * Retrieves all registered users as an Iterable.
+     * Searches the users whose full name ("first last") starts with the given text, ignoring case.
+     * <p>
+     * For a database repository the search is done by the database, with an index, and at most
+     * {@code limit} users are read. For the other repositories the users are filtered in memory.
      *
-     * @return an Iterable containing all users in the network
+     * @param text  the beginning of the full name; leading and trailing spaces are ignored
+     * @param limit the maximum number of users to return
+     * @return at most {@code limit} matching users; an empty list if {@code text} is {@code null} or blank
+     * @throws repository.exceptions.RepositoryException if a database error occurs
      */
-    public Iterable<User> getAllUsers() {
-        return userRepo.getAll();
+    public List<User> searchUsers(String text, int limit) {
+        if (text == null || text.isBlank()) return new ArrayList<>();
+        String prefix = text.trim().toLowerCase();
+
+        if (userRepo instanceof UserDbRepository) {
+            return ((UserDbRepository) userRepo).findByNamePrefix(prefix, limit);
+        } else {
+            return userRepo.findAll((user -> (user.getFirstName() + " " + user.getLastName()).toLowerCase().startsWith(prefix))).stream().limit(limit).toList();
+        }
     }
 
     /**

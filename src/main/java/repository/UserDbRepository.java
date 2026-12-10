@@ -75,6 +75,41 @@ public class UserDbRepository implements PagingRepository<Long, User> {
         }
     }
 
+    /**
+     * Finds at most {@code limit} users whose full name ("first last") starts with the given prefix,
+     * ignoring case.
+     * <p>
+     * The condition uses the same expression as the index {@code users_full_name_idx}
+     * ({@code sql/indexes_lab8.sql}), so the database does not have to read the whole table.
+     * There is no {@code ORDER BY}, so the reading stops after the first {@code limit} matches.
+     *
+     * @param prefix the beginning of the full name; must not be {@code null}
+     * @param limit  the maximum number of users to return
+     * @return the matching users, at most {@code limit} of them
+     * @throws RepositoryException if a database error occurs
+     */
+    public List<User> findByNamePrefix(String prefix, int limit) {
+        List<User> users = new ArrayList<>();
+        String sql = "SELECT id, first_name, last_name, email\n" +
+                "FROM users\n" +
+                "WHERE lower(first_name || ' ' || last_name) LIKE ?\n" +
+                "LIMIT ?";
+
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, prefix.toLowerCase() + "%");
+            stmt.setInt(2, limit);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    users.add(extractUser(rs));
+                }
+            }
+            return users;
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while finding users", e);
+        }
+    }
+
     @Override
     public Iterable<User> getAll() {
         List<User> users = new ArrayList<>();
