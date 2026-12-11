@@ -18,6 +18,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static java.util.stream.Collectors.toMap;
+
 /**
  * Service that computes the reports of the social network (R1 - R4).
  * <p>
@@ -79,7 +81,7 @@ public class RaportService {
                         friendships.stream().map(f -> otherId(f, userId)),
                         requests.stream().map(r -> otherId(r, userId)))
                 .collect(Collectors.toSet());
-        Map<Long, User> users = userRepo.findByIds(otherIds).stream().collect(Collectors.toMap(User::getId, Function.identity()));
+        Map<Long, User> users = userRepo.findByIds(otherIds).stream().collect(toMap(User::getId, Function.identity()));
 
         Stream<ActivityEvent> friendshipEvents = friendships.stream()
                 .map(f -> new ActivityEvent(
@@ -101,13 +103,33 @@ public class RaportService {
 
     /**
      * R2: the first {@code n} users by number of friends; users with the same number
-     * of friends are ordered by name.
+     * of friends are ordered by name (last name, then first name).
+     * <p>
+     * The database counts the friends and returns only the candidates, including the ties with
+     * the {@code n}-th user; the users are loaded with a single {@code findByIds}. The ranking
+     * (count descending, then name) and the cut to {@code n} are done with a stream.
      *
-     * @param n how many users to return
+     * @param n how many users to return; must be positive
      * @return the top users, in descending order of their number of friends
+     * @throws IllegalArgumentException if {@code n} is not positive
      */
     public List<UserStat> getTopUsers(int n) {
-        throw new UnsupportedOperationException("R2 - etapa 4");
+        if (n <= 0) {
+            throw new IllegalArgumentException("N must be positive!");
+        }
+
+        Map<Long, Long> counts = friendshipRepo.findTopFriendCounts(n);
+
+        Map<Long, User> users = userRepo.findByIds(counts.keySet()).stream()
+                .collect(toMap(User::getId, Function.identity()));
+
+        return counts.entrySet().stream()
+                .map(e -> new UserStat(users.get(e.getKey()), e.getValue()))
+                .sorted(Comparator.comparingLong(UserStat::friendCount).reversed()
+                        .thenComparing(s -> s.user().getLastName())
+                        .thenComparing(s -> s.user().getFirstName()))
+                .limit(n)
+                .collect(Collectors.toList());
     }
 
     /**

@@ -11,7 +11,9 @@ import util.paging.Pageable;
 import java.sql.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -276,5 +278,52 @@ public class FriendshipDbRepository implements Repository<Tuple<Long, Long>, Fri
         } catch (SQLException e) {
             throw new RepositoryException("Database error while getting friendships page", e);
         }
+    }
+
+    /**
+     * Counts the friends of every user and returns the users with the most friends.
+     * <p>
+     * The database does the counting: each friendship is read once as {@code id1} and once as
+     * {@code id2} ({@code UNION ALL}, index-only scans), grouped by user and ordered by the count.
+     * {@code FETCH FIRST n ROWS WITH TIES} returns the first {@code n} users and also every user
+     * with the same count as the last one, so that the caller can break the ties by name.
+     * Only these few rows reach Java, never the millions of friendships.
+     *
+     * @param n how many users are needed; must be positive
+     * @return id of the user mapped to their number of friends; at least {@code n} entries
+     *         (more when there are ties), fewer only if fewer users have friends
+     * @throws IllegalArgumentException if {@code n} is not positive
+     * @throws RepositoryException      if a database error occurs
+     */
+    public Map<Long, Long> findTopFriendCounts(int n) {
+        if (n <= 0) {
+            throw new IllegalArgumentException("N must be positive");
+        }
+
+        Map<Long, Long> topFriends = new HashMap<>();
+
+        String sql = "SELECT user_id, COUNT(*) AS friend_count\n" +
+                "FROM (SELECT id1 AS user_id FROM friendships\n" +
+                "      UNION ALL\n" +
+                "      SELECT id2 FROM friendships) f\n" +
+                "GROUP BY user_id\n" +
+                "ORDER BY friend_count DESC\n" +
+                "FETCH FIRST (?) ROWS WITH TIES";
+
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, n);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    Long userId = rs.getLong(1);
+                    Long friendCount = rs.getLong(2);
+                    topFriends.put(userId, friendCount);
+                }
+                return topFriends;
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while getting top friends", e);
+        }
+
     }
 }
