@@ -91,6 +91,45 @@ public class FriendshipDbRepository implements Repository<Tuple<Long, Long>, Fri
     }
 
     /**
+     * Finds all the friendships of a user, whatever their date, in no particular order.
+     * <p>
+     * The rows are read with {@code id1 = ?} (primary key) and {@code id2 = ?}
+     * ({@code friendships_id2_idx}) joined by {@code UNION ALL} instead of an {@code OR},
+     * so only the rows of this user are read. The two ids of a friendship are different,
+     * so no row is returned twice. The ids are kept as stored; the caller picks the one
+     * that is not {@code userId}.
+     *
+     * @param userId the id of the user; must not be {@code null}
+     * @return the friendships of the user; an empty list if the user has no friends
+     * @throws IllegalArgumentException if {@code userId} is {@code null}
+     * @throws RepositoryException      if a database error occurs
+     */
+    public List<Friendship> findByUser(Long userId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("Id cannot be null");
+        }
+
+        List<Friendship> friendships = new ArrayList<>();
+        String sql = "SELECT id1, id2, friends_from FROM friendships WHERE id1 = ?\n" +
+                "UNION ALL\n" +
+                "SELECT id1, id2, friends_from FROM friendships WHERE id2 = ?";
+
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setLong(1, userId);
+            stmt.setLong(2, userId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    friendships.add(extractFriendship(rs));
+                }
+                return friendships;
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while finding user friends", e);
+        }
+    }
+
+    /**
      * Finds the friendships of a user created in a period, in no particular order.
      * <p>
      * The period is half-open: {@code from} is included and {@code to} is excluded, so the

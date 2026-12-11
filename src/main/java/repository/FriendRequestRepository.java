@@ -49,4 +49,16 @@ public interface FriendRequestRepository extends Repository<Long, CererePrieteni
      * @throws repository.exceptions.RepositoryException if a storage error occurs
      */
     List<CererePrietenie> findByUserBetween(Long userId, LocalDateTime from, LocalDateTime to);
+
+    /**
+     * Finds all the requests sent or received by a user, whatever their status and date.
+     * <p>
+     * A request was sent by the user if its {@code fromId} is {@code userId}, otherwise it was received.
+     *
+     * @param userId the id of the user; must not be {@code null}
+     * @return the requests of the user, in no particular order; an empty list if there are none
+     * @throws IllegalArgumentException if {@code userId} is {@code null}
+     * @throws repository.exceptions.RepositoryException if a storage error occurs
+     */
+    List<CererePrietenie> findByUser(Long userId);
 }

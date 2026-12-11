@@ -296,4 +296,42 @@ public class CererePrietenieDbRepository implements FriendRequestRepository {
             throw new RepositoryException("Database error while finding cereri", e);
         }
     }
+
+    /**
+     * Finds all the requests sent or received by a user, in no particular order.
+     * <p>
+     * The two directions are read with {@code from_id = ?} and {@code to_id = ?} joined by
+     * {@code UNION ALL} instead of an {@code OR}, so each branch uses its own index
+     * ({@code friend_requests_from_idx} and {@code friend_requests_to_status_idx}).
+     * A request to oneself is not allowed, so no row is returned twice.
+     *
+     * @param userId the id of the user; must not be {@code null}
+     * @return the requests of the user; an empty list if there are none
+     * @throws IllegalArgumentException if {@code userId} is {@code null}
+     * @throws RepositoryException      if a database error occurs
+     */
+    @Override
+    public List<CererePrietenie> findByUser(Long userId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("User id cannot be null");
+        }
+
+        List<CererePrietenie> cereri = new ArrayList<>();
+        String sql = "SELECT id, from_id, to_id, status, date FROM friend_requests WHERE from_id = ?\n" +
+                "UNION ALL\n" +
+                "SELECT id, from_id, to_id, status, date FROM friend_requests WHERE to_id = ?";
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setLong(1, userId);
+            stmt.setLong(2, userId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    cereri.add(extractCerere(rs));
+                }
+                return cereri;
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while finding cereri", e);
+        }
+    }
 }

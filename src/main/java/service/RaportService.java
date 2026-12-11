@@ -2,6 +2,7 @@ package service;
 
 import domain.CererePrietenie;
 import domain.Friendship;
+import domain.Status;
 import domain.User;
 import domain.reports.*;
 import repository.FriendRequestRepository;
@@ -10,10 +11,13 @@ import repository.UserDbRepository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -179,14 +183,49 @@ public class RaportService {
     }
 
     /**
-     * R4: the number of friend requests of a user for each status and
+     * R4: the number of friend requests of a user (sent and received) for each status and
      * the number of new friendships of the user for each month.
+     * <p>
+     * The data comes from two queries, whatever the number of requests and friendships:
+     * all the requests of the user and all the friendships of the user. The requests are
+     * counted with {@code groupingBy(status, counting())}; the list then goes over every
+     * value of {@link Status}, in declaration order, so a status without requests is still
+     * present with a count of {@code 0}. The friendships are counted by the month of their
+     * date with {@code groupingBy(YearMonth, TreeMap::new, counting())}, so the months come out
+     * in chronological order; only the months with at least one new friendship are present.
      *
      * @param userId the id of the current user
-     * @return the statistics of the user
+     * @return the statistics of the user: one entry for each status (with {@code 0} for the
+     *         statuses without requests) and one entry for each month with new friendships;
+     *         the second list is empty if the user has no friends
+     * @throws IllegalArgumentException if {@code userId} is {@code null}
      */
     public UserStatistics getUserStatistics(Long userId) {
-        throw new UnsupportedOperationException("R4 - etapa 6");
+        if (userId == null) {
+            throw new IllegalArgumentException("Id cannot be null");
+        }
+
+        List<CererePrietenie> requests = friendRequestRepo.findByUser(userId);
+        List<Friendship> friendships = friendshipRepo.findByUser(userId);
+
+        Map<Status, Long> statusCounts = requests.stream()
+                .collect(Collectors.groupingBy(CererePrietenie::getStatus, Collectors.counting()));
+        List<StatusCount> requestsByStatus = Arrays.stream(Status.values())
+                .map(s -> new StatusCount(s, statusCounts.getOrDefault(s, 0L)))
+                .collect(Collectors.toList());
+
+        Map<YearMonth, Long> monthCounts = friendships.stream()
+                .collect(Collectors.groupingBy(
+                        f -> YearMonth.from(f.getDate()),
+                        TreeMap::new,
+                        Collectors.counting()
+                ));
+
+        List<MonthlyCount> friendsByMonth = monthCounts.entrySet().stream()
+                .map(e -> new MonthlyCount(e.getKey(), e.getValue()))
+                .collect(Collectors.toList());
+
+        return new UserStatistics(requestsByStatus, friendsByMonth);
     }
 
     /**
