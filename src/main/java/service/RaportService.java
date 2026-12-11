@@ -134,13 +134,48 @@ public class RaportService {
 
     /**
      * R3: the friends of the friends of a user who are not yet friends with that user,
-     * in descending order of the number of mutual friends.
+     * in descending order of the number of mutual friends; suggestions with the same number
+     * of mutual friends are ordered by name (last name, then first name).
+     * <p>
+     * The network of the user (every friendship of a friend) comes from a single query and the
+     * suggested users from a single {@code findByIds}. The friendships are turned into an adjacency
+     * map (user to the set of their friends) with {@code flatMap} and {@code groupingBy}; the friends
+     * of each friend are then flattened into one stream, the user and the current friends are
+     * filtered out, and each remaining user is counted once per mutual friend.
      *
      * @param userId the id of the current user
-     * @return the friend suggestions
+     * @return the friend suggestions, in descending order of the number of mutual friends;
+     *         an empty list if the user has no friends or no friend of a friend can be suggested
+     * @throws IllegalArgumentException if {@code userId} is {@code null}
      */
     public List<FriendSuggestion> getSuggestions(Long userId) {
-        throw new UnsupportedOperationException("R3 - etapa 5");
+        if (userId == null) {
+            throw new IllegalArgumentException("Id cannot be null");
+        }
+        List<Friendship> network = friendshipRepo.findNetwork(userId);
+
+        Map<Long, Set<Long>> adjacency = network.stream()
+                .flatMap(f -> Stream.of(
+                        Map.entry(f.getLeftId(), f.getRightId()),
+                        Map.entry(f.getRightId(), f.getLeftId())))
+                .collect(Collectors.groupingBy(Map.Entry::getKey,
+                        Collectors.mapping(Map.Entry::getValue, Collectors.toSet())));
+
+        Set<Long> friends = adjacency.getOrDefault(userId, Set.of());
+
+        Map<Long, Long> mutualCounts = friends.stream()
+                .flatMap(f -> adjacency.get(f).stream())
+                .filter(id -> !id.equals(userId) && !friends.contains(id))
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+
+        Map<Long, User> users = userRepo.findByIds(mutualCounts.keySet()).stream().collect(toMap(User::getId, Function.identity()));
+
+        return mutualCounts.entrySet().stream()
+                .map(e -> new FriendSuggestion(users.get(e.getKey()), e.getValue()))
+                .sorted(Comparator.comparingLong(FriendSuggestion::mutualFriends).reversed()
+                        .thenComparing(s -> s.user().getLastName())
+                        .thenComparing(s -> s.user().getFirstName()))
+                .collect(Collectors.toList());
     }
 
     /**

@@ -326,4 +326,50 @@ public class FriendshipDbRepository implements Repository<Tuple<Long, Long>, Fri
         }
 
     }
+
+    /**
+     * Returns the network of a user: every friendship that has a friend of the user at one end.
+     * <p>
+     * This includes the friendships between the user and the friends, and the friendships of each
+     * friend with other users (the friends of the friends). Everything comes from a single query:
+     * a {@code WITH} clause takes the ids of the friends ({@code id1 = ?} on the primary key,
+     * {@code id2 = ?} on {@code friendships_id2_idx}), then two branches joined by {@code UNION ALL}
+     * read their friendships through the same two indexes. A friendship between two friends of the
+     * user is returned twice, once by each branch; the caller removes duplicates with a set.
+     * The ids of each friendship are kept as stored.
+     *
+     * @param userId the id of the user; must not be {@code null}
+     * @return the friendships of the network; an empty list if the user has no friends
+     * @throws IllegalArgumentException if {@code userId} is {@code null}
+     * @throws RepositoryException      if a database error occurs
+     */
+    public List<Friendship> findNetwork(Long userId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("Id cannot be null");
+        }
+
+        List<Friendship> network = new ArrayList<>();
+        String sql = "WITH friends AS (\n" +
+                "    SELECT id2 AS friend_id FROM friendships WHERE id1 = ?\n" +
+                "    UNION ALL\n" +
+                "    SELECT id1 FROM friendships WHERE id2 = ?\n" +
+                ")\n" +
+                "SELECT id1, id2, friends_from FROM friendships WHERE id1 IN (SELECT friend_id FROM friends)\n" +
+                "UNION ALL\n" +
+                "SELECT id1, id2, friends_from FROM friendships WHERE id2 IN (SELECT friend_id FROM friends)";
+
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setLong(1, userId);
+            stmt.setLong(2, userId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    network.add(extractFriendship(rs));
+                }
+                return network;
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while getting network", e);
+        }
+    }
 }
