@@ -16,6 +16,7 @@ import javafx.stage.Stage;
 import javafx.util.StringConverter;
 import repository.exceptions.RepositoryException;
 import service.FriendRequestService;
+import service.RaportService;
 import service.SocialNetworkService;
 import util.paging.Page;
 import util.paging.Pageable;
@@ -115,6 +116,8 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
 
     private FriendRequestService requestService;
 
+    private RaportService raportService;
+
     private SocialNetworkService service;
     private final ObservableList<User> model = FXCollections.observableArrayList();
 
@@ -199,6 +202,15 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     public void setRequestService(FriendRequestService requestService) {
         this.requestService = requestService;
         requestService.addObserver( event -> reloadCurrentUserData() );
+    }
+
+    /**
+     * Sets the service that computes the reports (R1 - R4) shown in the reports window.
+     *
+     * @param raportService the report service
+     */
+    public void setRaportService(RaportService raportService) {
+        this.raportService = raportService;
     }
 
     /**
