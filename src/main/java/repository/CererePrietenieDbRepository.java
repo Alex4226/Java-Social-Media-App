@@ -248,4 +248,52 @@ public class CererePrietenieDbRepository implements FriendRequestRepository {
             throw new RepositoryException("Database error while finding cereri", e);
         }
     }
+
+    /**
+     * Finds the requests sent or received by a user in a period, in no particular order.
+     * <p>
+     * The two directions are read with {@code from_id = ?} and {@code to_id = ?} joined by
+     * {@code UNION ALL} instead of an {@code OR}, so each branch uses its own index
+     * ({@code friend_requests_from_idx} and {@code friend_requests_to_status_idx}).
+     *
+     * @param userId the id of the user; must not be {@code null}
+     * @param from   the first moment of the period (inclusive); must not be {@code null}
+     * @param to     the end of the period (exclusive); must not be {@code null}
+     * @return the requests of the user in the period; an empty list if there are none
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws RepositoryException      if a database error occurs
+     */
+    @Override
+    public List<CererePrietenie> findByUserBetween(Long userId, LocalDateTime from, LocalDateTime to) {
+        if (userId == null) {
+            throw new IllegalArgumentException("User id cannot be null");
+        }
+        if (from == null || to == null) {
+            throw new IllegalArgumentException("From and to date cannot be null");
+        }
+        List<CererePrietenie> cereri = new ArrayList<>();
+        String sql = "SELECT id, from_id, to_id, status, date FROM friend_requests\n" +
+                "WHERE from_id = ? AND date >= ? AND date < ?\n" +
+                "UNION ALL\n" +
+                "SELECT id, from_id, to_id, status, date FROM friend_requests\n" +
+                "WHERE to_id = ? AND date >= ? AND date < ?";
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setLong(1, userId);
+            stmt.setTimestamp(2, Timestamp.valueOf(from));
+            stmt.setTimestamp(3, Timestamp.valueOf(to));
+            stmt.setLong(4, userId);
+            stmt.setTimestamp(5, Timestamp.valueOf(from));
+            stmt.setTimestamp(6, Timestamp.valueOf(to));
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    cereri.add(extractCerere(rs));
+                }
+                return cereri;
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while finding cereri", e);
+        }
+    }
 }

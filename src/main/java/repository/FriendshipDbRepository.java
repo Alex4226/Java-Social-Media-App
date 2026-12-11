@@ -88,6 +88,56 @@ public class FriendshipDbRepository implements Repository<Tuple<Long, Long>, Fri
         }
     }
 
+    /**
+     * Finds the friendships of a user created in a period, in no particular order.
+     * <p>
+     * The period is half-open: {@code from} is included and {@code to} is excluded, so the
+     * service passes the start of the first day and the start of the day after the last one.
+     * The rows are read with {@code id1 = ?} (primary key) and {@code id2 = ?}
+     * ({@code friendships_id2_idx}) joined by {@code UNION ALL}, so only the rows of this user are read.
+     * The ids of each friendship are kept as stored; the caller picks the one that is not {@code userId}.
+     *
+     * @param userId the id of the user; must not be {@code null}
+     * @param from   the first moment of the period (inclusive); must not be {@code null}
+     * @param to     the end of the period (exclusive); must not be {@code null}
+     * @return the friendships of the user created in the period; an empty list if there are none
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws RepositoryException      if a database error occurs
+     */
+    public List<Friendship> findByUserBetween(Long userId, LocalDateTime from, LocalDateTime to) {
+        if (userId == null) {
+            throw new IllegalArgumentException("User id cannot be null");
+        }
+
+        if (from == null || to == null) {
+            throw new IllegalArgumentException("From and to date cannot be null");
+        }
+        List<Friendship> friendships = new ArrayList<>();
+        String sql = "SELECT id1, id2, friends_from FROM friendships\n" +
+                "WHERE id1 = ? AND friends_from >= ? AND friends_from < ?\n" +
+                "UNION ALL\n" +
+                "SELECT id1, id2, friends_from FROM friendships\n" +
+                "WHERE id2 = ? AND friends_from >= ? AND friends_from < ?";
+
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setLong(1, userId);
+            stmt.setTimestamp(2, Timestamp.valueOf(from));
+            stmt.setTimestamp(3, Timestamp.valueOf(to));
+            stmt.setLong(4, userId);
+            stmt.setTimestamp(5, Timestamp.valueOf(from));
+            stmt.setTimestamp(6, Timestamp.valueOf(to));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    friendships.add(extractFriendship(rs));
+                }
+                return friendships;
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while getting friendships", e);
+        }
+    }
+
     @Override
     public Iterable<Friendship> getAll() {
         List<Friendship> friendships = new ArrayList<>();

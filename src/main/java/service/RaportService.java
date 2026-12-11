@@ -1,15 +1,22 @@
 package service;
 
-import domain.reports.ActivityEvent;
-import domain.reports.FriendSuggestion;
-import domain.reports.UserStat;
-import domain.reports.UserStatistics;
+import domain.CererePrietenie;
+import domain.Friendship;
+import domain.User;
+import domain.reports.*;
 import repository.FriendRequestRepository;
 import repository.FriendshipDbRepository;
 import repository.UserDbRepository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Service that computes the reports of the social network (R1 - R4).
@@ -39,21 +46,57 @@ public class RaportService {
     /**
      * R1: the friendships created and the friend requests sent or received by a user
      * between two dates (both inclusive), in chronological order.
+     * <p>
+     * The data comes from three queries, whatever the number of events: the friendships of the
+     * period, the requests of the period and, in a single {@code findByIds}, the other users.
+     * The two kinds of events are joined with {@link Stream#concat}, sorted by date and collected.
      *
      * @param userId the id of the current user
      * @param from   the first day of the period
      * @param to     the last day of the period
-     * @return the events of the period, sorted by date
-     * @throws IllegalArgumentException if a date is missing or {@code from} is after {@code to}
+     * @return the events of the period, sorted by date;
+     *         an empty list if the user has no activity in the period
+     * @throws IllegalArgumentException if {@code userId} or a date is missing,
+     *                                  or {@code from} is after {@code to}
      */
     public List<ActivityEvent> getActivity(Long userId, LocalDate from, LocalDate to) {
+        if (userId == null) {
+            throw new IllegalArgumentException("User id is required!");
+        }
         if (from == null || to == null) {
             throw new IllegalArgumentException("Both dates are required!");
         }
         if (from.isAfter(to)) {
             throw new IllegalArgumentException("From date cannot be after to date!");
         }
-        throw new UnsupportedOperationException("R1 - etapa 3");
+
+        LocalDateTime start = from.atStartOfDay();
+        LocalDateTime end = to.plusDays(1).atStartOfDay();
+        List<Friendship> friendships = friendshipRepo.findByUserBetween(userId, start, end);
+        List<CererePrietenie> requests = friendRequestRepo.findByUserBetween(userId, start, end);
+
+        Set<Long> otherIds = Stream.concat(
+                        friendships.stream().map(f -> otherId(f, userId)),
+                        requests.stream().map(r -> otherId(r, userId)))
+                .collect(Collectors.toSet());
+        Map<Long, User> users = userRepo.findByIds(otherIds).stream().collect(Collectors.toMap(User::getId, Function.identity()));
+
+        Stream<ActivityEvent> friendshipEvents = friendships.stream()
+                .map(f -> new ActivityEvent(
+                        f.getDate(),
+                        ActivityType.FRIENDSHIP,
+                        users.get(otherId(f, userId)),
+                        null));
+        Stream<ActivityEvent> requestEvents = requests.stream()
+                .map(r -> new ActivityEvent(
+                        r.getDate(),
+                        r.getFromId().equals(userId) ? ActivityType.REQUEST_SENT : ActivityType.REQUEST_RECEIVED,
+                        users.get(otherId(r, userId)),
+                        r.getStatus()
+                ));
+        return Stream.concat(friendshipEvents, requestEvents)
+                .sorted(Comparator.comparing(ActivityEvent::date))
+                .collect(Collectors.toList());
     }
 
     /**
@@ -87,5 +130,32 @@ public class RaportService {
      */
     public UserStatistics getUserStatistics(Long userId) {
         throw new UnsupportedOperationException("R4 - etapa 6");
+    }
+
+    /**
+     * Returns the id of the other user of a friendship.
+     *
+     * @param friendship a friendship of the user
+     * @param userId     the id of the user
+     * @return the id of the friend
+     */
+    private Long otherId(Friendship friendship, Long userId) {
+        return friendship.getLeftId().equals(userId)
+                ? friendship.getRightId()
+                : friendship.getLeftId();
+    }
+
+    /**
+     * Returns the id of the other user of a friend request: the receiver if the user sent it,
+     * the sender if the user received it.
+     *
+     * @param request a request sent or received by the user
+     * @param userId  the id of the user
+     * @return the id of the other user
+     */
+    private Long otherId(CererePrietenie request, Long userId) {
+        return request.getFromId().equals(userId)
+                ? request.getToId()
+                : request.getFromId();
     }
 }

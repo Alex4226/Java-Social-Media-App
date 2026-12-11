@@ -2,6 +2,7 @@ package repository;
 
 import domain.CererePrietenie;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -31,4 +32,21 @@ public interface FriendRequestRepository extends Repository<Long, CererePrieteni
      * @throws repository.exceptions.RepositoryException if a storage error occurs
      */
     List<CererePrietenie> findPendingTo(Long userId);
+
+    /**
+     * Finds the requests sent or received by a user in a period, whatever their status.
+     * <p>
+     * The period is half-open: {@code from} is included and {@code to} is excluded, so the
+     * service passes the start of the first day and the start of the day after the last one.
+     * A request was sent by the user if its {@code fromId} is {@code userId}, otherwise it was received.
+     *
+     * @param userId the id of the user; must not be {@code null}
+     * @param from   the first moment of the period (inclusive); must not be {@code null}
+     * @param to     the end of the period (exclusive); must not be {@code null}
+     * @return the requests of the user in the period, in no particular order;
+     *         an empty list if there are none
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws repository.exceptions.RepositoryException if a storage error occurs
+     */
+    List<CererePrietenie> findByUserBetween(Long userId, LocalDateTime from, LocalDateTime to);
 }
