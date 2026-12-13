@@ -22,12 +22,23 @@ javafx {
     modules = ['javafx.controls', 'javafx.fxml']
 }
 
+configurations {
+    // Mockito jar given to the test JVM as -javaagent (no self-attach warning on JDK 21+)
+    mockitoAgent
+}
+
 dependencies {
     implementation 'org.postgresql:postgresql:42.7.7'
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    testImplementation 'org.mockito:mockito-core:5.25.0'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.25.0'
+    mockitoAgent('org.mockito:mockito-core:5.25.0') {
+        transitive = false
+    }
 }
 
 application {
@@ -37,6 +48,11 @@ application {
 
 test {
     useJUnitPlatform()
+    jvmArgs "-javaagent:${configurations.mockitoAgent.asPath}"
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat 'full'
+    }
 }
 
 tasks.named('run') {
