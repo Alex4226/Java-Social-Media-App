@@ -13,6 +13,7 @@ import javafx.collections.ObservableList;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.chart.BarChart;
+import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.PieChart;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Alert;
@@ -24,6 +25,7 @@ import javafx.scene.control.Spinner;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.stage.Stage;
+import javafx.util.StringConverter;
 import repository.exceptions.RepositoryException;
 import service.RaportService;
 
@@ -131,6 +133,21 @@ public class RaportController {
 
         colSugName.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().user().getFirstName() + " " + c.getValue().user().getLastName()));
         colSugMutual.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue().mutualFriends()));
+
+        // the counts are whole numbers: label only the whole ticks of the Y axis (no 0.5, 1.5 ...)
+        NumberAxis yAxis = (NumberAxis) barMonths.getYAxis();
+        yAxis.setTickLabelFormatter(new StringConverter<>() {
+            @Override
+            public String toString(Number value) {
+                double v = value.doubleValue();
+                return v == Math.rint(v) ? String.valueOf((long) v) : "";
+            }
+
+            @Override
+            public Number fromString(String text) {
+                return Long.parseLong(text);
+            }
+        });
     }
 
     /**
@@ -273,7 +290,7 @@ public class RaportController {
 
             XYChart.Series<String, Number> series = new XYChart.Series<>();
             series.getData().setAll(stats.friendshipsByMonth().stream().map(m -> new XYChart.Data<String, Number>(m.month().toString(), m.count())).toList());
-            barMonths.getData().setAll(series);
+            barMonths.getData().setAll(List.of(series));
         });
     }
 
