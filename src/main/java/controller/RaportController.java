@@ -5,9 +5,11 @@ import domain.reports.ActivityEvent;
 import domain.reports.ActivityType;
 import domain.reports.FriendSuggestion;
 import domain.reports.UserStat;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.PieChart;
@@ -93,6 +95,8 @@ public class RaportController {
     private final ObservableList<ActivityEvent> activityModel = FXCollections.observableArrayList();
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
+    private final ObservableList<UserStat> topUsersModel = FXCollections.observableArrayList();
+
     /**
      * Configures the tables and the charts.
      * <p>
@@ -101,8 +105,8 @@ public class RaportController {
      */
     @FXML
     public void initialize() {
-        // TODO (Alex, la fiecare tab): coloanele tabelului tabului respectiv
         tableActivity.setItems(activityModel);
+        tableTopUsers.setItems(topUsersModel);
 
         colActDate.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().date().format(DATE_FORMAT)));
         colActDate.setSortable(false);
@@ -115,6 +119,10 @@ public class RaportController {
 
         colActStatus.setCellValueFactory(c -> new SimpleStringProperty((c.getValue().status() == null) ? "-" : c.getValue().status().name()));
         colActStatus.setSortable(false);
+
+        colTopId.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue().user().getId()));
+        colTopName.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().user().getFirstName() + " " + c.getValue().user().getLastName()));
+        colTopFriends.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue().friendCount()));
     }
 
     /**
@@ -163,9 +171,44 @@ public class RaportController {
         });
     }
 
+    /**
+     * Shows the top N users by number of friends (R2), with N chosen in the spinner.
+     * <p>
+     * The report takes a few seconds on the full database, so it is computed by a {@link Task}
+     * on a background daemon thread and the window stays responsive. Only {@code call()} runs on
+     * that thread; the table and the dialogs are updated in the succeeded / failed handlers, which
+     * run on the JavaFX thread. While the task runs, the button is disabled and the progress
+     * indicator is shown.
+     */
     @FXML
     private void handleTopUsers() {
-        // TODO (Alex, R2)
+        topUsersModel.clear();
+
+        int n = spinnerN.getValue();
+
+        Task<List<UserStat>> task = new Task<List<UserStat>>() {
+            @Override
+            protected List<UserStat> call() {
+                return raportService.getTopUsers(n);
+            }
+        };
+
+        task.setOnSucceeded(event -> {
+            List<UserStat> result = task.getValue();
+            topUsersModel.setAll(result);
+            if (result.isEmpty()) {
+                MessageAlert.showMessage(getOwner(), Alert.AlertType.INFORMATION, "Raport gol", "Nu exista prieteni in baza de date");
+            }
+        });
+
+        task.setOnFailed(event -> MessageAlert.showErrorMessage(getOwner(), "Raportul nu a putut fi calculat: " + task.getException().getMessage()));
+
+        btnTopUsers.disableProperty().bind(task.runningProperty());
+        progressTop.visibleProperty().bind(task.runningProperty());
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
     }
 
     @FXML
