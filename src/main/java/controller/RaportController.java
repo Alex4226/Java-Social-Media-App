@@ -104,6 +104,13 @@ public class RaportController {
     private final ObservableList<FriendSuggestion> suggestionsModel = FXCollections.observableArrayList();
 
     /**
+     * Creates the controller. It is called by the FXML loader; the service and the current
+     * user are given afterwards with {@link #setData(RaportService, User)}.
+     */
+    public RaportController() {
+    }
+
+    /**
      * Configures the tables and the charts.
      * <p>
      * Called by the {@code FXMLLoader} after the {@code @FXML} fields are injected and before

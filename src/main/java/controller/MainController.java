@@ -124,6 +124,13 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private final ObservableList<User> model = FXCollections.observableArrayList();
 
     /**
+     * Creates the controller. It is called by the FXML loader; the services are given
+     * afterwards with {@link #setService(SocialNetworkService, int)} and the other setters.
+     */
+    public MainController() {
+    }
+
+    /**
      * Configures the columns of the three tables and the receiver combo box, binds them to their
      * model lists, disables the buttons that need a selection while nothing is selected and
      * listens to the selection of the users table, which gives the current user.

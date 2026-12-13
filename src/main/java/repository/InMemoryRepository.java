@@ -8,19 +8,22 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Implementare in memorie a interfetei Repository, utilizand o colectie de tip Map[cite: 3].
+ * Implementare in memorie a interfetei Repository, utilizand o colectie de tip Map.
  *
  * @param <ID> tipul identificatorului unic al entitatii
  * @param <E>  tipul entitatii stocate, care extinde Entity de ID
  */
 public class InMemoryRepository<ID, E extends Entity<ID>> implements Repository<ID, E> {
     private final Validator<E> validator;
+    /**
+     * The stored entities, by their id.
+     */
     protected Map<ID, E> entities;
 
     /**
-     * Constructor care initializeaza repository-ul in memorie cu validatorul specificat[cite: 3].
+     * Constructor care initializeaza repository-ul in memorie cu validatorul specificat.
      *
-     * @param validator validatorul utilizat pentru validarea entitatilor inainte de persistare[cite: 3]
+     * @param validator validatorul utilizat pentru validarea entitatilor inainte de persistare
      */
     public InMemoryRepository(Validator<E> validator) {
         this.validator = validator;
@@ -53,12 +56,12 @@ public class InMemoryRepository<ID, E extends Entity<ID>> implements Repository<
     }
 
     /**
-     * Valideaza si adauga o noua entitate in colectia din memorie[cite: 3].
+     * Valideaza si adauga o noua entitate in colectia din memorie.
      *
      * @param entity entitatea care urmeaza sa fie adaugata
      * @return {@code null} daca adaugarea s-a realizat cu succes, sau entitatea existenta daca ID-ul se afla deja in memorie
      * @throws IllegalArgumentException daca entitatea este null
-     * @throws domain.validators.ValidationException daca datele entitatii nu sunt valide[cite: 3]
+     * @throws domain.validators.ValidationException daca datele entitatii nu sunt valide
      */
     @Override
     public Optional<E> add(E entity) {
@@ -77,7 +80,7 @@ public class InMemoryRepository<ID, E extends Entity<ID>> implements Repository<
     }
 
     /**
-     * Sterge o entitate din memorie pe baza identificatorului primit[cite: 3].
+     * Sterge o entitate din memorie pe baza identificatorului primit.
      *
      * @param id identificatorul entitatii care trebuie eliminata
      * @return entitatea eliminata sau {@code null} daca aceasta nu exista
@@ -98,7 +101,7 @@ public class InMemoryRepository<ID, E extends Entity<ID>> implements Repository<
      * @param entity entitatea actualizata
      * @return {@code null} daca actualizarea s-a realizat cu succes, sau entitatea primita daca nu a fost gasita in memorie
      * @throws IllegalArgumentException daca entitatea este null
-     * @throws domain.validators.ValidationException daca datele entitatii nu sunt valide[cite: 3]
+     * @throws domain.validators.ValidationException daca datele entitatii nu sunt valide
      */
     @Override
     public Optional<E> update(E entity) {

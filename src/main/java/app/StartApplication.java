@@ -29,6 +29,12 @@ import java.io.IOException;
 public class StartApplication extends Application {
 
     /**
+     * Creates the application. It is called by JavaFX when the application is launched.
+     */
+    public StartApplication() {
+    }
+
+    /**
      * Builds the service, loads the main window from its FXML file,
      * gives the service and the page size to the window's controller and shows the window.
      *

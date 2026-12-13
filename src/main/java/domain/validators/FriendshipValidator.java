@@ -3,17 +3,23 @@ package domain.validators;
 import domain.Friendship;
 
 /**
- * Validator concret pentru entitatea Friendship[cite: 1, 3].
- * Implementeaza interfata Validator conform sablonului de proiectare Strategy[cite: 3].
+ * Validator concret pentru entitatea Friendship.
+ * Implementeaza interfata Validator conform sablonului de proiectare Strategy.
  */
 public class FriendshipValidator implements Validator<Friendship> {
 
     /**
-     * Valideaza o relatie de prietenie intre doi utilizatori[cite: 1, 2, 3].
+     * Creates a friendship validator. The validator has no state.
+     */
+    public FriendshipValidator() {
+    }
+
+    /**
+     * Valideaza o relatie de prietenie intre doi utilizatori.
      *
-     * @param entity entitatea de tip Friendship care se valideaza[cite: 1, 3]
+     * @param entity entitatea de tip Friendship care se valideaza
      * @throws ValidationException daca relatia este null, daca unul dintre ID-uri este null,
-     *                             sau daca un utilizator incearca sa fie prieten cu el insusi[cite: 3]
+     *                             sau daca un utilizator incearca sa fie prieten cu el insusi
      */
     @Override
     public void validate(Friendship entity) {

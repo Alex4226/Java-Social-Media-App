@@ -1,3 +1,7 @@
+/**
+ * The social network application: a JavaFX interface over users, friendships and friend
+ * requests stored in PostgreSQL, with reports computed with streams.
+ */
 module socialnetwork {
     requires javafx.controls;
     requires javafx.fxml;
