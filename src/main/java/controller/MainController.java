@@ -79,6 +79,8 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private Button btnReject;
     @FXML
     private Button btnSend;
+    @FXML
+    private Button btnReports;
 
     @FXML
     private Label lblCurrentUser;
@@ -142,6 +144,9 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
                 tableUsers.getSelectionModel().selectedItemProperty().isNull());
 
         btnEdit.disableProperty().bind(
+                tableUsers.getSelectionModel().selectedItemProperty().isNull());
+
+        btnReports.disableProperty().bind(
                 tableUsers.getSelectionModel().selectedItemProperty().isNull());
 
         colFriendFirstName.setCellValueFactory(new PropertyValueFactory<>("firstName"));
@@ -449,6 +454,34 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
             stage.showAndWait();
         } catch (IOException e) {
             MessageAlert.showErrorMessage(owner, e.getMessage());
+        }
+    }
+
+    /**
+     * Opens the reports window ({@code raport-view.fxml}) for the current user in a modal window
+     * and waits until it is closed.
+     * <p>
+     * The current user is fixed when the window is opened: the reports window does not follow
+     * later changes of the selection in the users table. The button that calls this method is
+     * disabled while no user is selected.
+     */
+    @FXML
+    private void handleOpenReports() {
+        Stage owner = getOwner();
+        try {
+            FXMLLoader loader = new FXMLLoader(MainController.class.getResource("/views/raport-view.fxml"));
+            Scene scene = new Scene(loader.load());
+            RaportController ctrl = loader.getController();
+            ctrl.setData(raportService, currentUser);
+
+            Stage stage = new Stage();
+            stage.setTitle("Rapoarte - " + currentUser.getFirstName() + " " + currentUser.getLastName());
+            stage.setScene(scene);
+            stage.initModality(Modality.WINDOW_MODAL);
+            stage.initOwner(owner);
+            stage.showAndWait();
+        } catch (IOException e) {
+            MessageAlert.showErrorMessage(owner, "Fereastra de rapoarte nu a putut fi deschisa: " + e.getMessage());
         }
     }
 

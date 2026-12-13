@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.chart.*?>
+<?import javafx.geometry.Insets?>
+
+<!-- Fereastra Rapoarte: un tab pe raport, toate pentru utilizatorul curent (R2 e global) -->
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="controller.RaportController"
+            stylesheets="@../css/style.css" prefWidth="880" prefHeight="600">
+    <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+
+    <top>
+        <Label fx:id="lblUser" text="Rapoarte" styleClass="title">
+            <BorderPane.margin><Insets bottom="10"/></BorderPane.margin>
+        </Label>
+    </top>
+
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE">
+
+            <!-- R1: istoricul pe o perioada -->
+            <Tab text="Istoric (R1)">
+                <VBox spacing="10" styleClass="card">
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Label text="De la"/>
+                        <DatePicker fx:id="dpFrom" promptText="data de inceput" prefWidth="150"/>
+                        <Label text="Pana la"/>
+                        <DatePicker fx:id="dpTo" promptText="data de sfarsit" prefWidth="150"/>
+                        <Button fx:id="btnActivity" text="Genereaza" onAction="#handleActivity" styleClass="primary"/>
+                    </HBox>
+                    <TableView fx:id="tableActivity" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colActDate" text="Data" prefWidth="140"/>
+                            <TableColumn fx:id="colActType" text="Tip" prefWidth="140"/>
+                            <TableColumn fx:id="colActUser" text="Celalalt utilizator" prefWidth="220"/>
+                            <TableColumn fx:id="colActStatus" text="Status" prefWidth="120"/>
+                        </columns>
+                        <columnResizePolicy>
+                            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+                        </columnResizePolicy>
+                        <placeholder><Label text="Alege perioada si apasa Genereaza"/></placeholder>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <!-- R2: top N utilizatori dupa numarul de prieteni (ruleaza pe Task) -->
+            <Tab text="Top N (R2)">
+                <VBox spacing="10" styleClass="card">
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Label text="N"/>
+                        <Spinner fx:id="spinnerN" min="1" max="100" initialValue="10" prefWidth="90"/>
+                        <Button fx:id="btnTopUsers" text="Genereaza" onAction="#handleTopUsers" styleClass="primary"/>
+                        <ProgressIndicator fx:id="progressTop" visible="false" prefWidth="24" prefHeight="24"/>
+                    </HBox>
+                    <TableView fx:id="tableTopUsers" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colTopId" text="ID" prefWidth="90"/>
+                            <TableColumn fx:id="colTopName" text="Nume" prefWidth="260"/>
+                            <TableColumn fx:id="colTopFriends" text="Numar de prieteni" prefWidth="140"/>
+                        </columns>
+                        <columnResizePolicy>
+                            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+                        </columnResizePolicy>
+                        <placeholder><Label text="Alege N si apasa Genereaza"/></placeholder>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <!-- R3: sugestii de prietenie -->
+            <Tab text="Sugestii (R3)">
+                <VBox spacing="10" styleClass="card">
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Button fx:id="btnSuggestions" text="Genereaza" onAction="#handleSuggestions" styleClass="primary"/>
+                        <Label fx:id="lblSuggestionsCount" styleClass="page-label"/>
+                    </HBox>
+                    <TableView fx:id="tableSuggestions" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colSugName" text="Nume" prefWidth="300"/>
+                            <TableColumn fx:id="colSugMutual" text="Prieteni comuni" prefWidth="140"/>
+                        </columns>
+                        <columnResizePolicy>
+                            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+                        </columnResizePolicy>
+                        <placeholder><Label text="Apasa Genereaza"/></placeholder>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <!-- R4: statistici (cereri pe status, prietenii noi pe luni) -->
+            <Tab text="Statistici (R4)">
+                <VBox spacing="10" styleClass="card">
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Button fx:id="btnStatistics" text="Genereaza" onAction="#handleStatistics" styleClass="primary"/>
+                    </HBox>
+                    <HBox spacing="10" VBox.vgrow="ALWAYS">
+                        <PieChart fx:id="pieStatus" title="Cereri pe status" animated="false"
+                                  HBox.hgrow="ALWAYS" prefWidth="380"/>
+                        <BarChart fx:id="barMonths" title="Prietenii noi pe luni" animated="false"
+                                  legendVisible="false" HBox.hgrow="ALWAYS" prefWidth="420">
+                            <xAxis><CategoryAxis label="Luna"/></xAxis>
+                            <yAxis><NumberAxis label="Prietenii noi" minorTickVisible="false"/></yAxis>
+                        </BarChart>
+                    </HBox>
+                </VBox>
+            </Tab>
+
+        </TabPane>
+    </center>
+</BorderPane>

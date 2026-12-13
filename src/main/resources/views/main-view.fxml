@@ -39,7 +39,11 @@
 
     <!-- Dreapta: datele utilizatorului curent (cel selectat in tabel) -->
     <VBox spacing="8" prefWidth="420" styleClass="card">
-        <Label fx:id="lblCurrentUser" text="Selecteaza un utilizator" styleClass="title"/>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label fx:id="lblCurrentUser" text="Selecteaza un utilizator" styleClass="title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnReports" text="Rapoarte" onAction="#handleOpenReports"/>
+        </HBox>
 
         <Label text="PRIETENI" styleClass="section"/>
         <TableView fx:id="tableFriends" prefHeight="130" VBox.vgrow="ALWAYS">
