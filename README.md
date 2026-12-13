@@ -1,4 +1,85 @@
 ========================================================================
+LABORATOR 8 - MAP: RAPOARTE, STREAM-URI SI TESTE MOCKITO
+Retea de Socializare - volum mare de date (500k useri, 5M prietenii)
+========================================================================
+
+1. RULARE
+------------------------------------------------------------------------
+- Configurare: se copiaza config.example.properties in config.properties
+  (repository.type=database, db.url, db.user, db.password, page.size).
+- Baza de date (PostgreSQL, baza socialnetwork), in aceasta ordine:
+    1) sql/friend_requests.sql   - tabela friend_requests (din Lab 7)
+    2) sql/seed_lab8.sql         - 500.000 users, ~5.500.000 friendships,
+                                   ~1.000.000 friend_requests (~11 min);
+                                   ATENTIE: TRUNCATE pe toate tabelele
+    3) sql/indexes_lab8.sql      - indexurile folosite de query-uri
+    4) sql/demo_lab8.sql         - userii de demo (email @demo.ro),
+                                   re-rulabil
+    5) VACUUM ANALYZE friendships;
+- Aplicatia:   ./gradlew run      (JVM limitat la -Xmx256m)
+- Testele:     ./gradlew test     (11 teste, fara baza de date)
+- Javadoc:     ./gradlew javadoc  (rezultatul in build/docs/javadoc)
+
+2. RAPOARTE (service.RaportService, fereastra Rapoarte din GUI)
+------------------------------------------------------------------------
+| Raport | Ce afiseaza                         | Date aduse din DB             | Stream-uri principale                       |
+|--------|-------------------------------------|-------------------------------|---------------------------------------------|
+| R1     | prietenii + cereri trimise/primite  | prieteniile si cererile       | Stream.concat, toMap, sorted(comparing)     |
+|        | ale userului intr-o perioada,       | userului in [de la, pana la)  |                                             |
+|        | cronologic                          | + userii implicati (findByIds)|                                             |
+| R2     | top N useri dupa nr. de prieteni,   | numararea in SQL (GROUP BY,   | toMap, sorted(reversed().thenComparing),    |
+|        | la egalitate dupa nume              | FETCH FIRST n ROWS WITH TIES) | limit(n)                                    |
+| R3     | sugestii: prietenii prietenilor,    | reteaua userului: prieteniile | groupingBy(user -> Set<prieteni>), flatMap, |
+|        | dupa nr. de prieteni comuni         | prietenilor lui (1 query)     | groupingBy(identity(), counting())          |
+| R4     | cereri pe status, prietenii noi     | cererile si prieteniile       | groupingBy(status, counting()),             |
+|        | pe luni (PieChart + BarChart)       | userului                      | groupingBy(YearMonth, TreeMap::new, ...)    |
+------------------------------------------------------------------------
+- Rezultatele sunt record-uri (pachetul domain.reports): ActivityEvent,
+  UserStat, FriendSuggestion, StatusCount, MonthlyCount, UserStatistics.
+- In RaportService nu exista bucle; rezultatele se obtin cu collect.
+- GUI: perioada invalida, data lipsa si raportul gol se afiseaza cu
+  MessageAlert. R2 (singurul raport global) ruleaza pe un Task, ca
+  fereastra sa nu se blocheze.
+
+3. PERFORMANTA LA VOLUM MARE
+------------------------------------------------------------------------
+- Baza de date filtreaza si agrega (WHERE pe coloane indexate, LIMIT,
+  GROUP BY); Java aduce doar randurile afisate. Nu se foloseste getAll()
+  pe repository-urile DB si nu exista cate un SELECT pentru fiecare user.
+- Conditiile "id1 = ? OR id2 = ?" sunt scrise ca doua ramuri UNION ALL,
+  fiecare cu indexul ei.
+- Indexuri: PK friendships(id1, id2), friendships_id2_idx,
+  friend_requests_from_idx (from_id),
+  friend_requests_to_status_idx (to_id, status),
+  users_full_name_idx (cautarea dupa nume, LIKE 'prefix%').
+- Corectii fata de Lab 7: fara incarcarea tuturor prieteniilor la
+  pornire, verificarea cererii PENDING direct in SQL, cautare de
+  destinatar dupa nume (LIMIT 20) in loc de ComboBox cu toti userii,
+  stergerea userului prin ON DELETE CASCADE.
+
+4. TESTE (src/test/java)
+------------------------------------------------------------------------
+- service.FriendRequestServiceTest: JUnit 5 + Mockito 5 (@Mock, when,
+  verify). Toate repository-urile sunt mock-uri; SocialNetworkService
+  este real, construit peste ele. 8 teste: cerere catre sine, cerere
+  duplicata PENDING, acceptare (APPROVED + prietenia salvata), respingere
+  (REJECTED + verify(..., never()) pe salvarea prieteniei), cerere
+  valida, cerere catre un prieten, raspuns de la alt user, cerere deja
+  rezolvata.
+- test.FunctionalRefactoringTest: testele din Lab 4 (repository-uri in
+  memorie).
+- Testele ruleaza pe classpath (fara module-info in src/test); agentul
+  Mockito e dat explicit JVM-ului de test in build.gradle.
+
+5. DATE DE DEMO (sql/demo_lab8.sql)
+------------------------------------------------------------------------
+- Ana Popescu (ana@demo.ro): R1 pe 2026 = 12 evenimente; R3 = Elena 3,
+  Florin 2, Gabriela 1; R4 = PENDING 2, APPROVED 4, REJECTED 2.
+- Perioada fara activitate pentru Ana: 01.06.2026 - 31.08.2026.
+- Ion Singur (ion@demo.ro): fara prieteni si fara cereri.
+
+
+========================================================================
 LABORATOR 4 - MAP: PROGRAMARE FUNCTIONALA, STREAM API SI REFACTORIZARE
 ========================================================================
 
