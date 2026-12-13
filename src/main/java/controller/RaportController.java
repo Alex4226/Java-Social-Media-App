@@ -5,6 +5,7 @@ import domain.reports.ActivityEvent;
 import domain.reports.ActivityType;
 import domain.reports.FriendSuggestion;
 import domain.reports.UserStat;
+import domain.reports.UserStatistics;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -13,6 +14,7 @@ import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.PieChart;
+import javafx.scene.chart.XYChart;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.DatePicker;
@@ -239,9 +241,40 @@ public class RaportController {
         });
     }
 
+    /**
+     * Shows the statistics of the current user (R4): a pie chart with the number of friend requests
+     * for each status and a bar chart with the number of new friendships in each month.
+     * <p>
+     * The statuses without requests get no slice and only the months with new friendships get a bar.
+     * The report is empty, and reported with an information message, when the user has no requests
+     * of any status and no friendships.
+     */
     @FXML
     private void handleStatistics() {
-        // TODO (Alex, R4)
+        pieStatus.getData().clear();
+        barMonths.getData().clear();
+
+        runSafely(() -> {
+            UserStatistics stats = raportService.getUserStatistics(currentUser.getId());
+
+            boolean noRequests = stats.requestsByStatus().stream().allMatch(e -> e.count() == 0);
+            if (noRequests && stats.friendshipsByMonth().isEmpty()) {
+                MessageAlert.showMessage(getOwner(), Alert.AlertType.INFORMATION, "Raport gol", "Utilizatorul nu are cereri de prietenie si nici prieteni lol");
+                return;
+            }
+
+            pieStatus.getData().setAll(stats.requestsByStatus().stream()
+                    .filter(e -> e.count() > 0)
+                    .map(c -> {
+                        String nume = c.status().name() + " (" + c.count() + ")";
+                        double valoare = c.count();
+                        return new PieChart.Data(nume, valoare);
+                    }).toList());
+
+            XYChart.Series<String, Number> series = new XYChart.Series<>();
+            series.getData().setAll(stats.friendshipsByMonth().stream().map(m -> new XYChart.Data<String, Number>(m.month().toString(), m.count())).toList());
+            barMonths.getData().setAll(series);
+        });
     }
 
     /**
