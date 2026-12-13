@@ -97,6 +97,8 @@ public class RaportController {
 
     private final ObservableList<UserStat> topUsersModel = FXCollections.observableArrayList();
 
+    private final ObservableList<FriendSuggestion> suggestionsModel = FXCollections.observableArrayList();
+
     /**
      * Configures the tables and the charts.
      * <p>
@@ -107,6 +109,7 @@ public class RaportController {
     public void initialize() {
         tableActivity.setItems(activityModel);
         tableTopUsers.setItems(topUsersModel);
+        tableSuggestions.setItems(suggestionsModel);
 
         colActDate.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().date().format(DATE_FORMAT)));
         colActDate.setSortable(false);
@@ -123,6 +126,9 @@ public class RaportController {
         colTopId.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue().user().getId()));
         colTopName.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().user().getFirstName() + " " + c.getValue().user().getLastName()));
         colTopFriends.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue().friendCount()));
+
+        colSugName.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().user().getFirstName() + " " + c.getValue().user().getLastName()));
+        colSugMutual.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue().mutualFriends()));
     }
 
     /**
@@ -211,9 +217,26 @@ public class RaportController {
         thread.start();
     }
 
+    /**
+     * Shows the friend suggestions for the current user (R3): the friends of their friends who are
+     * not already their friends, in descending order of the number of mutual friends, and their count.
+     * <p>
+     * The report is computed on the JavaFX thread, because it takes only a few hundred milliseconds
+     * even for the users with the most friends. An empty report is reported with an information message.
+     */
     @FXML
     private void handleSuggestions() {
-        // TODO (Alex, R3)
+        suggestionsModel.clear();
+        lblSuggestionsCount.setText("");
+
+        runSafely(() -> {
+            List<FriendSuggestion> suggestions = raportService.getSuggestions(currentUser.getId());
+            suggestionsModel.setAll(suggestions);
+            lblSuggestionsCount.setText(suggestions.size() + " sugestii");
+            if (suggestions.isEmpty()) {
+                MessageAlert.showMessage(getOwner(), Alert.AlertType.INFORMATION, "Raport gol", "Nicio sugestie de prietenie");
+            }
+        });
     }
 
     @FXML
