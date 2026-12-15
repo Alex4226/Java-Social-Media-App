@@ -11,6 +11,7 @@
     <!-- Stanga: utilizatorii (CRUD + paginare) -->
     <VBox spacing="10" HBox.hgrow="ALWAYS" styleClass="card">
         <Label text="Utilizatori" styleClass="title"/>
+        <TextField fx:id="txtSearchUsers" promptText="Cauta dupa id sau inceput de nume + Enter (gol + Enter = toti)" onAction="#handleSearchUsers"/>
 
         <TableView fx:id="tableUsers" VBox.vgrow="ALWAYS">
             <columns>
@@ -38,7 +39,11 @@
 
     <!-- Dreapta: datele utilizatorului curent (cel selectat in tabel) -->
     <VBox spacing="8" prefWidth="420" styleClass="card">
-        <Label fx:id="lblCurrentUser" text="Selecteaza un utilizator" styleClass="title"/>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label fx:id="lblCurrentUser" text="Selecteaza un utilizator" styleClass="title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnReports" text="Rapoarte" onAction="#handleOpenReports"/>
+        </HBox>
 
         <Label text="PRIETENI" styleClass="section"/>
         <TableView fx:id="tableFriends" prefHeight="130" VBox.vgrow="ALWAYS">
@@ -76,6 +81,7 @@
 
         <Label text="TRIMITE CERERE" styleClass="section"/>
         <HBox spacing="8" alignment="CENTER_LEFT">
+            <TextField fx:id="txtSearchReceiver" promptText="Cauta dupa nume + Enter" onAction="#handleSearchReceivers" prefWidth="170"/>
             <ComboBox fx:id="comboReceiver" promptText="Alege destinatarul" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
             <Button fx:id="btnSend" text="Trimite" onAction="#handleSendRequest" styleClass="primary"/>
         </HBox>

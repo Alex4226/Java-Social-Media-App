@@ -45,6 +45,8 @@ public class CererePrietenie extends Entity<Long> {
     }
 
     /**
+     * Returns the id of the user who sent the request.
+     *
      * @return the id of the user who sent the request
      */
     public Long getFromId() {
@@ -52,6 +54,8 @@ public class CererePrietenie extends Entity<Long> {
     }
 
     /**
+     * Returns the id of the user who received the request.
+     *
      * @return the id of the user who received the request
      */
     public Long getToId() {
@@ -60,6 +64,8 @@ public class CererePrietenie extends Entity<Long> {
 
 
     /**
+     * Returns the current status of the request.
+     *
      * @return the current status of the request
      */
     public Status getStatus() {
@@ -76,6 +82,8 @@ public class CererePrietenie extends Entity<Long> {
     }
 
     /**
+     * Returns the date and time when the request was sent.
+     *
      * @return the date and time when the request was sent
      */
     public LocalDateTime getDate() {

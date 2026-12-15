@@ -16,6 +16,7 @@ import javafx.stage.Stage;
 import javafx.util.StringConverter;
 import repository.exceptions.RepositoryException;
 import service.FriendRequestService;
+import service.RaportService;
 import service.SocialNetworkService;
 import util.paging.Page;
 import util.paging.Pageable;
@@ -56,6 +57,8 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private Button btnNext;
     @FXML
     private Label lblPage;
+    @FXML
+    private TextField txtSearchUsers;
 
     @FXML
     private TableView<User> tableFriends;
@@ -76,6 +79,8 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     private Button btnReject;
     @FXML
     private Button btnSend;
+    @FXML
+    private Button btnReports;
 
     @FXML
     private Label lblCurrentUser;
@@ -91,6 +96,9 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     @FXML
     private ComboBox<User> comboReceiver;
 
+    @FXML
+    private TextField txtSearchReceiver;
+
     private User currentUser;
     private final ObservableList<User> friendsModel = FXCollections.observableArrayList();
     private int friendsPage = 0;
@@ -103,12 +111,24 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
 
     private int pageSize;
     private int currentPage = 0;
+    private static final int SEARCH_LIMIT = 20;
+    /** The text of the current users search; empty when the table shows the pages of all users. */
+    private String userSearch = "";
     private int totalPages;
 
     private FriendRequestService requestService;
 
+    private RaportService raportService;
+
     private SocialNetworkService service;
     private final ObservableList<User> model = FXCollections.observableArrayList();
+
+    /**
+     * Creates the controller. It is called by the FXML loader; the services are given
+     * afterwards with {@link #setService(SocialNetworkService, int)} and the other setters.
+     */
+    public MainController() {
+    }
 
     /**
      * Configures the columns of the three tables and the receiver combo box, binds them to their
@@ -131,6 +151,9 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
                 tableUsers.getSelectionModel().selectedItemProperty().isNull());
 
         btnEdit.disableProperty().bind(
+                tableUsers.getSelectionModel().selectedItemProperty().isNull());
+
+        btnReports.disableProperty().bind(
                 tableUsers.getSelectionModel().selectedItemProperty().isNull());
 
         colFriendFirstName.setCellValueFactory(new PropertyValueFactory<>("firstName"));
@@ -194,6 +217,15 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     }
 
     /**
+     * Sets the service that computes the reports (R1 - R4) shown in the reports window.
+     *
+     * @param raportService the report service
+     */
+    public void setRaportService(RaportService raportService) {
+        this.raportService = raportService;
+    }
+
+    /**
      * Reloads the data of the current user: the name label, the friends, the received pending
      * requests and the list of possible receivers for a new request.
      * <p>
@@ -226,22 +258,16 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     }
 
     /**
-     * Loads all the users except the current one into the receiver combo box and clears its selection.
-     * If no user is selected, the combo box is emptied, which also disables the send button.
+     * Resets the receiver search: clears the search field, the combo box and its selection,
+     * which also disables the send button.
      * <p>
-     * Friends and users with a pending request are kept in the list on purpose:
-     * the service refuses such requests and the GUI shows its message.
+     * No users are loaded here: with hundreds of thousands of users the list is filled only
+     * by a search ({@link #handleSearchReceivers()}).
      */
     private void loadReceivers() {
         comboReceiver.setValue(null);
-        if (currentUser == null) {
-            receiverModel.clear();
-            return;
-        }
-        List<User> others = StreamSupport.stream(service.getAllUsers().spliterator(), false)
-                .filter(u -> !u.getId().equals(currentUser.getId()))
-                .toList();
-        receiverModel.setAll(others);
+        receiverModel.clear();
+        txtSearchReceiver.clear();
     }
 
     /**
@@ -292,13 +318,19 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     }
 
     /**
-     * Loads the current page of users from the service into the model list shown by the table.
+     * Loads the users shown by the table: the search results if a search is active,
+     * otherwise the current page of all the users.
      * <p>
-     * Recomputes the number of pages; if the current page no longer exists (for example after
-     * the last user of the last page was deleted), moves to the last existing page.
+     * For the pages, recomputes the number of pages; if the current page no longer exists (for example
+     * after the last user of the last page was deleted), moves to the last existing page.
      * Also updates the page label and enables or disables the navigation buttons.
      */
     private void initModel() {
+        if (!userSearch.isEmpty()) {
+            loadSearchResults();
+            return;
+        }
+
         Page<User> page = service.getUsersOnPage(new Pageable(this.currentPage, this.pageSize));
         int total = page.getTotalNumberOfElements();
         this.totalPages = Math.max(1, (total + pageSize - 1) / pageSize);
@@ -314,6 +346,37 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
         btnPrev.setDisable(currentPage == 0);
 
         btnNext.setDisable(currentPage == totalPages - 1);
+    }
+
+    /**
+     * Loads the results of the current users search into the table.
+     * <p>
+     * A text made only of digits is an id: the table shows that user, if it exists.
+     * Any other text is the beginning of a full name: the table shows at most {@value #SEARCH_LIMIT}
+     * users whose name starts with it. The navigation buttons are disabled while a search is shown.
+     */
+    private void loadSearchResults() {
+        List<User> found;
+        if (userSearch.matches("\\d{1,18}")) {
+            found = service.findUser(Long.parseLong(userSearch)).stream().toList();
+        } else {
+            found = service.searchUsers(userSearch, SEARCH_LIMIT);
+        }
+
+        model.setAll(found);
+        lblPage.setText("Rezultatele cautarii: " + found.size());
+        btnPrev.setDisable(true);
+        btnNext.setDisable(true);
+    }
+
+    /**
+     * Starts a users search with the text from the search field (when Enter is pressed in it).
+     * An empty field ends the search, and the table shows again the page of all users it showed before.
+     */
+    @FXML
+    private void handleSearchUsers() {
+        userSearch = txtSearchUsers.getText() == null ? "" : txtSearchUsers.getText().trim();
+        runSafely(this::initModel);
     }
 
     /**
@@ -402,6 +465,34 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
     }
 
     /**
+     * Opens the reports window ({@code raport-view.fxml}) for the current user in a modal window
+     * and waits until it is closed.
+     * <p>
+     * The current user is fixed when the window is opened: the reports window does not follow
+     * later changes of the selection in the users table. The button that calls this method is
+     * disabled while no user is selected.
+     */
+    @FXML
+    private void handleOpenReports() {
+        Stage owner = getOwner();
+        try {
+            FXMLLoader loader = new FXMLLoader(MainController.class.getResource("/views/raport-view.fxml"));
+            Scene scene = new Scene(loader.load());
+            RaportController ctrl = loader.getController();
+            ctrl.setData(raportService, currentUser);
+
+            Stage stage = new Stage();
+            stage.setTitle("Rapoarte - " + currentUser.getFirstName() + " " + currentUser.getLastName());
+            stage.setScene(scene);
+            stage.initModality(Modality.WINDOW_MODAL);
+            stage.initOwner(owner);
+            stage.showAndWait();
+        } catch (IOException e) {
+            MessageAlert.showErrorMessage(owner, "Fereastra de rapoarte nu a putut fi deschisa: " + e.getMessage());
+        }
+    }
+
+    /**
      * Opens the form for adding a new user.
      */
     @FXML
@@ -470,6 +561,29 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
             requestService.sendRequest(currentUser.getId(), receiver.getId());
             MessageAlert.showMessage(getOwner(), Alert.AlertType.INFORMATION, "Cerere trimisa",
                     "Cererea catre " + receiver.getFirstName() + " " + receiver.getLastName() + " a fost trimisa.");
+        });
+    }
+
+    /**
+     * Searches the possible receivers by the beginning of their full name (when Enter is pressed
+     * in the search field) and shows at most 20 of them in the combo box, without the current user.
+     * <p>
+     * Friends and users with a pending request are kept in the list on purpose:
+     * the service refuses such requests and the GUI shows its message.
+     * If nothing is found, an information message is shown.
+     */
+    @FXML
+    private void handleSearchReceivers() {
+        if (currentUser == null) {
+            return;
+        }
+
+        runSafely(() -> {
+            receiverModel.setAll(service.searchUsers(txtSearchReceiver.getText(), 20).stream().filter((user) -> !currentUser.equals(user)).toList());
+            comboReceiver.show();
+            if (receiverModel.isEmpty()) {
+                MessageAlert.showMessage(getOwner(), Alert.AlertType.INFORMATION, "Rezultat cautare", "Niciun utilizator gasit");
+            }
         });
     }
 

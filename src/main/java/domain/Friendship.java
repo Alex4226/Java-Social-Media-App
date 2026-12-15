@@ -3,17 +3,17 @@ package domain;
 import java.time.LocalDateTime;
 
 /**
- * Reprezinta o relatie de prietenie intre doi utilizatori din cadrul retelei sociale[cite: 1, 2].
- * Identificatorul entitatii este format dintr-un tuplu de doua ID-uri de utilizator[cite: 2].
+ * Reprezinta o relatie de prietenie intre doi utilizatori din cadrul retelei sociale.
+ * Identificatorul entitatii este format dintr-un tuplu de doua ID-uri de utilizator.
  */
 public class Friendship extends Entity<Tuple<Long, Long>> {
 
     private LocalDateTime date;
 
     /**
-     * Constructor care initializeaza o relatie de prietenie cu un identificator si o data specificata[cite: 2].
+     * Constructor care initializeaza o relatie de prietenie cu un identificator si o data specificata.
      *
-     * @param id   identificatorul unic al prieteniei, reprezentat de perechea de ID-uri de utilizatori[cite: 2]
+     * @param id   identificatorul unic al prieteniei, reprezentat de perechea de ID-uri de utilizatori
      * @param date data si ora la care s-a legat relatia de prietenie
      */
     public Friendship(Tuple<Long, Long> id, LocalDateTime date) {
@@ -22,9 +22,9 @@ public class Friendship extends Entity<Tuple<Long, Long>> {
     }
 
     /**
-     * Constructor care initializeaza o relatie de prietenie cu data si ora curenta[cite: 2].
+     * Constructor care initializeaza o relatie de prietenie cu data si ora curenta.
      *
-     * @param id identificatorul unic al prieteniei, reprezentat de perechea de ID-uri de utilizatori[cite: 2]
+     * @param id identificatorul unic al prieteniei, reprezentat de perechea de ID-uri de utilizatori
      */
     public Friendship(Tuple<Long, Long> id) {
         super(id);

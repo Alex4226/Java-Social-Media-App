@@ -48,3 +48,6 @@ build/
 ### Configurare locala & secrete ###
 config.properties
 !config.example.properties
+
+### Javadoc (generat cu ./gradlew javadoc in build/docs/javadoc) ###
+docs/

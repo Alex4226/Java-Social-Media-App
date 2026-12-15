@@ -27,6 +27,12 @@ public class UserFormController {
     private User user;
 
     /**
+     * Creates the controller. It is called by the FXML loader.
+     */
+    public UserFormController() {
+    }
+
+    /**
      * Sets the service and the user to edit; for editing, fills the fields with the user's data.
      * Must be called before the window is shown.
      *

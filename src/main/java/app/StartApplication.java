@@ -12,9 +12,13 @@ import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import repository.FriendRequestRepository;
+import repository.FriendshipDbRepository;
 import repository.Repository;
 import repository.RepositoryFactory;
+import repository.UserDbRepository;
 import service.FriendRequestService;
+import service.RaportService;
 import service.SocialNetworkService;
 
 import java.io.IOException;
@@ -23,6 +27,12 @@ import java.io.IOException;
  * JavaFX entry point of the social network application.
  */
 public class StartApplication extends Application {
+
+    /**
+     * Creates the application. It is called by JavaFX when the application is launched.
+     */
+    public StartApplication() {
+    }
 
     /**
      * Builds the service, loads the main window from its FXML file,
@@ -39,11 +49,26 @@ public class StartApplication extends Application {
 
         RepositoryFactory factory = new RepositoryFactory("config.properties");
 
-        SocialNetworkService service = createService(factory);
-        FriendRequestService requestService = new FriendRequestService(factory.createFriendRequestRepository(), service);
+        Validator<User> composedUserValidator = createUserValidator();
+        Validator<Friendship> friendshipValidator = createFriendshipValidator();
+
+        Repository<Long, User> userRepository = factory.createUserRepository(composedUserValidator);
+        Repository<Tuple<Long, Long>, Friendship> friendshipRepository = factory.createFriendshipRepository(friendshipValidator);
+
+        SocialNetworkService service = createService(userRepository, friendshipRepository);
+        FriendRequestRepository requestRepository = factory.createFriendRequestRepository();
+        FriendRequestService requestService = new FriendRequestService(requestRepository, service);
+
+        // The reports work only on the database (targeted queries, no full table loads)
+        if (!(userRepository instanceof UserDbRepository userDb)
+                || !(friendshipRepository instanceof FriendshipDbRepository friendshipDb)) {
+            throw new IllegalStateException("Reports require repository.type=database in config.properties");
+        }
+        RaportService raportService = new RaportService(userDb, friendshipDb, requestRepository);
 
         controller.setService(service, factory.getPageSize());
         controller.setRequestService(requestService);
+        controller.setRaportService(raportService);
         stage.setTitle("Social Network");
         stage.setScene(scene);
         stage.show();
@@ -59,13 +84,12 @@ public class StartApplication extends Application {
     }
 
     /**
-     * Creates the validators and the repositories (through {@link RepositoryFactory},
-     * configured by {@code config.properties}) and builds the service on top of them.
+     * Creates the user validator: the base {@link UserValidator} composed, with {@code andThen},
+     * with a lambda rule that requires the names to start with a capital letter.
      *
-     * @param factory the factory that creates the repositories
-     * @return the social network service used by the GUI
+     * @return the composed user validator
      */
-    private SocialNetworkService createService(RepositoryFactory factory) {
+    private Validator<User> createUserValidator() {
         // Base validator from Lab 3 (unmodified strategy)
         Validator<User> baseUserValidator = new UserValidator();
 
@@ -83,14 +107,26 @@ public class StartApplication extends Application {
 
         // Composed validator using default andThen method
         Validator<User> composedUserValidator = baseUserValidator.andThen(nameCapitalizationValidator);
+        return composedUserValidator;
+    }
 
-        Validator<Friendship> friendshipValidator = new FriendshipValidator();
+    /**
+     * Creates the friendship validator.
+     *
+     * @return the friendship validator
+     */
+    private Validator<Friendship> createFriendshipValidator() {
+        return new FriendshipValidator();
+    }
 
-        Repository<Long, User> userRepository = factory.createUserRepository(composedUserValidator);
-        Repository<Tuple<Long, Long>, Friendship> friendshipRepository = factory.createFriendshipRepository(friendshipValidator);
-
-        SocialNetworkService service = new SocialNetworkService(userRepository, friendshipRepository);
-
-        return service;
+    /**
+     * Builds the social network service on top of the users and friendships repositories.
+     *
+     * @param userRepository       the users repository
+     * @param friendshipRepository the friendships repository
+     * @return the social network service used by the GUI
+     */
+    private SocialNetworkService createService(Repository<Long, User> userRepository, Repository<Tuple<Long, Long>, Friendship> friendshipRepository) {
+        return new SocialNetworkService(userRepository, friendshipRepository);
     }
 }

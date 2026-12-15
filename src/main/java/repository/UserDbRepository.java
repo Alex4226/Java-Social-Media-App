@@ -8,6 +8,7 @@ import util.paging.Pageable;
 
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -72,6 +73,41 @@ public class UserDbRepository implements PagingRepository<Long, User> {
             }
         } catch (SQLException e) {
             throw new RepositoryException("Database error while finding user", e);
+        }
+    }
+
+    /**
+     * Finds at most {@code limit} users whose full name ("first last") starts with the given prefix,
+     * ignoring case.
+     * <p>
+     * The condition uses the same expression as the index {@code users_full_name_idx}
+     * ({@code sql/indexes_lab8.sql}), so the database does not have to read the whole table.
+     * There is no {@code ORDER BY}, so the reading stops after the first {@code limit} matches.
+     *
+     * @param prefix the beginning of the full name; must not be {@code null}
+     * @param limit  the maximum number of users to return
+     * @return the matching users, at most {@code limit} of them
+     * @throws RepositoryException if a database error occurs
+     */
+    public List<User> findByNamePrefix(String prefix, int limit) {
+        List<User> users = new ArrayList<>();
+        String sql = "SELECT id, first_name, last_name, email\n" +
+                "FROM users\n" +
+                "WHERE lower(first_name || ' ' || last_name) LIKE ?\n" +
+                "LIMIT ?";
+
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, prefix.toLowerCase() + "%");
+            stmt.setInt(2, limit);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    users.add(extractUser(rs));
+                }
+            }
+            return users;
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while finding users", e);
         }
     }
 
@@ -206,6 +242,42 @@ public class UserDbRepository implements PagingRepository<Long, User> {
             return new Page<>(users, totalCount);
         } catch (SQLException e) {
             throw new RepositoryException("Database error while getting users page", e);
+        }
+    }
+
+    /**
+     * Finds the users with the given ids using a single query ({@code WHERE id = ANY(?)}),
+     * so that a report never runs one {@code SELECT} for each user.
+     * <p>
+     * Ids that do not exist are ignored; for an empty collection no query is run.
+     *
+     * @param ids the ids of the users; must not be {@code null}
+     * @return the users found, in no particular order
+     * @throws IllegalArgumentException if {@code ids} is {@code null}
+     * @throws RepositoryException      if a database error occurs
+     */
+    public List<User> findByIds(Collection<Long> ids) {
+        if (ids == null) {
+            throw new IllegalArgumentException("Ids cannot be null");
+        }
+        if (ids.isEmpty()) return new ArrayList<>();
+
+        List<User> users = new ArrayList<>();
+        String sql = "SELECT id, first_name, last_name, email FROM users WHERE id = ANY(?)";
+        try (Connection conn = DriverManager.getConnection(url, username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            Array idArray = conn.createArrayOf("bigint", ids.toArray());
+            stmt.setArray(1, idArray);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    users.add(extractUser(rs));
+                }
+            }
+
+            return users;
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while getting users by id", e);
         }
     }
 

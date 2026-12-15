@@ -1,6 +1,5 @@
 package repository;
 
-import domain.CererePrietenie;
 import domain.Friendship;
 import domain.Tuple;
 import domain.User;
@@ -107,7 +106,7 @@ public class RepositoryFactory {
      *
      * @return the friend request repository, using the {@code db.*} properties
      */
-    public Repository<Long, CererePrietenie> createFriendRequestRepository() {
+    public FriendRequestRepository createFriendRequestRepository() {
         String url = properties.getProperty("db.url").trim();
         String user = properties.getProperty("db.user").trim();
         String password = properties.getProperty("db.password").trim();

@@ -24,10 +24,20 @@ public class Pageable {
         this.pageSize = pageSize;
     }
 
+    /**
+     * Returns the number of the page, counted from 0.
+     *
+     * @return the page number
+     */
     public int getPageNumber() {
         return this.pageNumber;
     }
 
+    /**
+     * Returns the maximum number of elements on a page.
+     *
+     * @return the page size
+     */
     public int getPageSize() {
         return this.pageSize;
     }

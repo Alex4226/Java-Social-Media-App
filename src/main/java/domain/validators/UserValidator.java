@@ -3,15 +3,21 @@ package domain.validators;
 import domain.User;
 
 /**
- * Concrete validator for User entities, implementing the Strategy pattern[cite: 1, 3].
+ * Concrete validator for User entities, implementing the Strategy pattern.
  */
 public class UserValidator implements Validator<User> {
 
     /**
-     * Validates a given User entity against core domain rules[cite: 1, 3].
+     * Creates a user validator. The validator has no state.
+     */
+    public UserValidator() {
+    }
+
+    /**
+     * Validates a given User entity against core domain rules.
      *
-     * @param entity the user entity to validate[cite: 1, 3]
-     * @throws ValidationException if the entity is null, has blank names, or an invalid email format[cite: 3]
+     * @param entity the user entity to validate
+     * @throws ValidationException if the entity is null, has blank names, or an invalid email format
      */
     @Override
     public void validate(User entity) {

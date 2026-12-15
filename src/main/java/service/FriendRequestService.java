@@ -2,7 +2,7 @@ package service;
 
 import domain.CererePrietenie;
 import domain.Status;
-import repository.Repository;
+import repository.FriendRequestRepository;
 import utils.events.ChangeEventType;
 import utils.events.EntityChangeEvent;
 import utils.observer.Observable;
@@ -19,7 +19,7 @@ import java.util.Optional;
  * Users and friendships are handled through {@link SocialNetworkService}.
  */
 public class FriendRequestService implements Observable<EntityChangeEvent<CererePrietenie>> {
-    private final Repository<Long, CererePrietenie> repo;
+    private final FriendRequestRepository repo;
     private final SocialNetworkService service;
     private final List<Observer<EntityChangeEvent<CererePrietenie>>> observers = new ArrayList<>();
 
@@ -29,7 +29,7 @@ public class FriendRequestService implements Observable<EntityChangeEvent<Cerere
      * @param repo    the repository where friend requests are stored
      * @param service the service used to find users and to save friendships
      */
-    public FriendRequestService(Repository<Long, CererePrietenie> repo, SocialNetworkService service) {
+    public FriendRequestService(FriendRequestRepository repo, SocialNetworkService service) {
         this.repo = repo;
         this.service = service;
     }
@@ -93,13 +93,7 @@ public class FriendRequestService implements Observable<EntityChangeEvent<Cerere
             throw new IllegalArgumentException("Users are already friends");
         }
 
-        boolean hasPendingRequest = !repo.findAll(request ->
-                request.getStatus() == Status.PENDING
-                        && ((Objects.equals(request.getFromId(), fromId)
-                        && Objects.equals(request.getToId(), toId))
-                        || (Objects.equals(request.getFromId(), toId)
-                        && Objects.equals(request.getToId(), fromId)))
-        ).isEmpty();
+        boolean hasPendingRequest = repo.existsPendingBetween(fromId, toId);
         if (hasPendingRequest) {
             throw new IllegalArgumentException("There is a request already pending");
         }
@@ -175,9 +169,6 @@ public class FriendRequestService implements Observable<EntityChangeEvent<Cerere
      * @return the pending requests sent to this user
      */
     public List<CererePrietenie> getPendingRequestsFor(Long userId) {
-        return repo.findAll(request ->
-                request.getStatus() == Status.PENDING
-                        && Objects.equals(request.getToId(), userId)
-        );
+        return repo.findPendingTo(userId);
     }
 }
