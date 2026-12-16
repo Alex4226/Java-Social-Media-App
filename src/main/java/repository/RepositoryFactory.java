@@ -114,6 +114,19 @@ public class RepositoryFactory {
     }
 
     /**
+     * Creates the message repository. Messages are kept only in the database,
+     * so this always returns a {@link MessageDbRepository}, whatever {@code repository.type} is.
+     *
+     * @return the message repository, using the {@code db.*} properties
+     */
+    public MessageDbRepository createMessageRepository() {
+        String url = properties.getProperty("db.url").trim();
+        String user = properties.getProperty("db.user").trim();
+        String password = properties.getProperty("db.password").trim();
+        return new MessageDbRepository(url, user, password);
+    }
+
+    /**
      * Retrieves the configured page size from the properties file.
      *
      * @return the configured page size (defaults to 5 if not specified)
