@@ -30,7 +30,10 @@
             <Button fx:id="btnFriendsNext" text="&gt;" onAction="#handleFriendsNext"/>
         </HBox>
 
-        <Label text="CERERI PRIMITE" styleClass="section"/>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label text="CERERI PRIMITE" styleClass="section"/>
+            <Label fx:id="lblNewRequests" style="-fx-text-fill: #c62828; -fx-font-weight: bold;"/>
+        </HBox>
         <TableView fx:id="tableRequests" prefHeight="110" VBox.vgrow="ALWAYS">
             <columns>
                 <TableColumn fx:id="colRequestFrom" text="De la" prefWidth="200"/>
@@ -54,9 +57,16 @@
         </HBox>
     </VBox>
 
-    <!-- Dreapta: chat-ul (se completeaza in Etapele 2 - 5) -->
+    <!-- Dreapta: chat-ul cu prietenul selectat in tabelul de prieteni -->
     <VBox spacing="8" prefWidth="420" HBox.hgrow="ALWAYS" styleClass="card">
         <Label text="CHAT" styleClass="section"/>
-        <Label text="Vine in etapele urmatoare" VBox.vgrow="ALWAYS"/>
+        <Label fx:id="lblChatWith" text="Alege un prieten din lista"/>
+        <ListView fx:id="listMessages" VBox.vgrow="ALWAYS">
+            <placeholder><Label text="Niciun mesaj"/></placeholder>
+        </ListView>
+        <HBox fx:id="boxSend" spacing="8" alignment="CENTER_LEFT" disable="true">
+            <TextField fx:id="txtMessage" promptText="Scrie un mesaj + Enter" onAction="#handleSendMessage" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnSendMessage" text="Trimite" onAction="#handleSendMessage" styleClass="primary"/>
+        </HBox>
     </VBox>
 </HBox>

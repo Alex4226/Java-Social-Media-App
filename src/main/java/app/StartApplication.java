@@ -21,6 +21,7 @@ import repository.RepositoryFactory;
 import repository.UserDbRepository;
 import service.AuthService;
 import service.FriendRequestService;
+import service.MessageService;
 import service.RaportService;
 import service.SocialNetworkService;
 
@@ -36,6 +37,7 @@ public class StartApplication extends Application {
     private SocialNetworkService service;
     private FriendRequestService requestService;
     private RaportService raportService;
+    private MessageService messageService;
     private int pageSize;
     private Stage adminStage;
     /** The open user windows, by user id (at most one window for each user). */
@@ -78,6 +80,7 @@ public class StartApplication extends Application {
         }
         raportService = new RaportService(userDb, friendshipDb, requestRepository);
         AuthService authService = new AuthService(userDb);
+        messageService = new MessageService(factory.createMessageRepository(), service);
 
         FXMLLoader loader = new FXMLLoader(StartApplication.class.getResource("/views/login-view.fxml"));
         Scene scene = new Scene(loader.load());
@@ -108,7 +111,7 @@ public class StartApplication extends Application {
             FXMLLoader loader = new FXMLLoader(StartApplication.class.getResource("/views/user-view.fxml"));
             Scene scene = new Scene(loader.load(), 980, 620);
             UserController controller = loader.getController();
-            controller.setData(user, service, requestService, pageSize);
+            controller.setData(user, service, requestService, messageService, pageSize);
 
             Stage stage = new Stage();
             stage.setTitle(user.getFirstName() + " " + user.getLastName());

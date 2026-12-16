@@ -3,25 +3,25 @@ package service;
 import domain.CererePrietenie;
 import domain.Status;
 import repository.FriendRequestRepository;
-import utils.events.ChangeEventType;
-import utils.events.EntityChangeEvent;
+import utils.events.FriendRequestEvent;
+import utils.events.FriendRequestEventType;
 import utils.observer.Observable;
 import utils.observer.Observer;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Service for friend requests: sending them, answering them and listing the pending ones.
  * It enforces the friend request rules and notifies its observers after every change.
  * Users and friendships are handled through {@link SocialNetworkService}.
  */
-public class FriendRequestService implements Observable<EntityChangeEvent<CererePrietenie>> {
+public class FriendRequestService implements Observable<FriendRequestEvent> {
     private final FriendRequestRepository repo;
     private final SocialNetworkService service;
-    private final List<Observer<EntityChangeEvent<CererePrietenie>>> observers = new ArrayList<>();
+    private final List<Observer<FriendRequestEvent>> observers = new CopyOnWriteArrayList<>();
 
     /**
      * Creates the service.
@@ -41,7 +41,7 @@ public class FriendRequestService implements Observable<EntityChangeEvent<Cerere
      * @return {@code true} if the observer was added
      */
     @Override
-    public boolean addObserver(Observer<EntityChangeEvent<CererePrietenie>> o) {
+    public boolean addObserver(Observer<FriendRequestEvent> o) {
         return observers.add(o);
     }
 
@@ -52,7 +52,7 @@ public class FriendRequestService implements Observable<EntityChangeEvent<Cerere
      * @return {@code true} if the observer was registered
      */
     @Override
-    public boolean removeObserver(Observer<EntityChangeEvent<CererePrietenie>> o) {
+    public boolean removeObserver(Observer<FriendRequestEvent> o) {
         return observers.remove(o);
     }
 
@@ -62,13 +62,13 @@ public class FriendRequestService implements Observable<EntityChangeEvent<Cerere
      * @param event the change that happened
      */
     @Override
-    public void notifyObservers(EntityChangeEvent<CererePrietenie> event) {
+    public void notifyObservers(FriendRequestEvent event) {
         observers.forEach((elem) -> elem.update(event));
     }
 
     /**
      * Sends a friend request from one user to another. The request is saved with status
-     * {@link Status#PENDING} and observers receive an {@code ADD} event.
+     * {@link Status#PENDING} and observers receive a {@link FriendRequestEventType#NEW} event.
      *
      * @param fromId the id of the sender
      * @param toId   the id of the receiver
@@ -101,7 +101,7 @@ public class FriendRequestService implements Observable<EntityChangeEvent<Cerere
         CererePrietenie cerere = new CererePrietenie(fromId, toId);
         repo.add(cerere);
 
-        notifyObservers(new EntityChangeEvent<>(ChangeEventType.ADD, cerere));
+        notifyObservers(new FriendRequestEvent(FriendRequestEventType.NEW, cerere));
 
         return cerere;
     }
@@ -109,7 +109,7 @@ public class FriendRequestService implements Observable<EntityChangeEvent<Cerere
     /**
      * Answers a pending friend request. The friendship is saved first (for an approval),
      * so a failure there leaves the request {@link Status#PENDING}.
-     * Observers receive an {@code UPDATE} event.
+     * Observers receive an {@link FriendRequestEventType#ACCEPTED} or {@link FriendRequestEventType#REJECTED} event.
      *
      * @param requestId the id of the request
      * @param userId    the id of the user who answers; must be the receiver
@@ -137,7 +137,8 @@ public class FriendRequestService implements Observable<EntityChangeEvent<Cerere
         request.setStatus(newStatus);
         repo.update(request);
 
-        notifyObservers(new EntityChangeEvent<>(ChangeEventType.UPDATE, request));
+        FriendRequestEventType type = (newStatus == Status.APPROVED) ? FriendRequestEventType.ACCEPTED : FriendRequestEventType.REJECTED;
+        notifyObservers(new FriendRequestEvent(type, request));
     }
 
     /**

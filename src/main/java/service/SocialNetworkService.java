@@ -15,6 +15,7 @@ import utils.observer.Observable;
 import utils.observer.Observer;
 
 import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -28,7 +29,7 @@ public class SocialNetworkService implements Observable<EntityChangeEvent<User>>
     private final Repository<Long, User> userRepo;
     private final Repository<Tuple<Long, Long>, Friendship> friendshipRepo;
     private Long currentUserId;
-    private final List<Observer<EntityChangeEvent<User>>> observers = new ArrayList<>();
+    private final List<Observer<EntityChangeEvent<User>>> observers = new CopyOnWriteArrayList<>();
 
     /**
      * Initializes the service with injected repositories for users and friendships.

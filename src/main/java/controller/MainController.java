@@ -206,8 +206,8 @@ public class MainController implements Observer<EntityChangeEvent<User>> {
      * current user (friends and received requests) is reloaded after every change to the requests.
      * <p>
      * The observer is a lambda because this class already implements
-     * {@code Observer<EntityChangeEvent<User>>}; because of type erasure it cannot also implement
-     * {@code Observer<EntityChangeEvent<CererePrietenie>>}.
+     * {@code Observer<EntityChangeEvent<User>>}; a class cannot implement the same generic interface
+     * twice, so it cannot also implement {@code Observer<FriendRequestEvent>}.
      *
      * @param requestService the friend request service
      */

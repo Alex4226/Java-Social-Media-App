@@ -3,9 +3,13 @@ package service;
 import domain.Message;
 import domain.User;
 import repository.MessageDbRepository;
+import utils.events.MessageEvent;
+import utils.observer.Observable;
+import utils.observer.Observer;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Service for the chat: sends messages and reads conversations.
@@ -13,10 +17,15 @@ import java.util.List;
  * All the rules of the chat are checked here, not in the GUI:
  * a message goes only to friends of the sender, its text is not empty,
  * and a reply is allowed only to a message the sender received.
+ * <p>
+ * After a message is saved, the observers (the open user windows) receive a {@link MessageEvent}.
+ * The observers are kept in a {@link CopyOnWriteArrayList}, because messages are sent from
+ * other threads while windows add or remove observers on the JavaFX thread.
  */
-public class MessageService {
+public class MessageService implements Observable<MessageEvent> {
     private final MessageDbRepository messageRepo;
     private final SocialNetworkService socialService;
+    private final List<Observer<MessageEvent>> observers = new CopyOnWriteArrayList<>();
 
     /**
      * Creates the service.
@@ -30,7 +39,39 @@ public class MessageService {
     }
 
     /**
-     * Checks the rules of the chat and saves a new message, dated now.
+     * Registers an observer that is notified about every sent message.
+     *
+     * @param o the observer to add
+     * @return {@code true} if the observer was added
+     */
+    @Override
+    public boolean addObserver(Observer<MessageEvent> o) {
+        return observers.add(o);
+    }
+
+    /**
+     * Removes a registered observer.
+     *
+     * @param o the observer to remove
+     * @return {@code true} if the observer was registered
+     */
+    @Override
+    public boolean removeObserver(Observer<MessageEvent> o) {
+        return observers.remove(o);
+    }
+
+    /**
+     * Sends an event to all registered observers.
+     *
+     * @param event the sent message
+     */
+    @Override
+    public void notifyObservers(MessageEvent event) {
+        observers.stream().forEach(o -> o.update(event));
+    }
+
+    /**
+     * Checks the rules of the chat and saves a new message, dated now, then notifies the observers.
      * <p>
      * A receiver chosen twice gets the message only once.
      *
@@ -64,7 +105,9 @@ public class MessageService {
         }
 
         Message message = new Message(null, from, receivers, text.trim(), LocalDateTime.now(), reply);
-        return messageRepo.save(message);
+        Message saved = messageRepo.save(message);
+        notifyObservers(new MessageEvent(saved));
+        return saved;
     }
 
     /**
