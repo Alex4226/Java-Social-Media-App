@@ -13,6 +13,8 @@ public class User extends Entity<Long> {
     private String firstName;
     private String lastName;
     private String email;
+    private String username;
+    private String password;
     private final List<User> friends = new ArrayList<>();
 
     /**
@@ -82,6 +84,42 @@ public class User extends Entity<Long> {
      */
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    /**
+     * Retrieves the username used to log in.
+     *
+     * @return the username, or {@code null} if the user has no account
+     */
+    public String getUsername() {
+        return username;
+    }
+
+    /**
+     * Updates the username used to log in.
+     *
+     * @param username the new username
+     */
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    /**
+     * Retrieves the SHA-256 hash of the user's password (64 hexadecimal characters).
+     *
+     * @return the password hash, or {@code null} if the user has no account
+     */
+    public String getPassword() {
+        return password;
+    }
+
+    /**
+     * Updates the SHA-256 hash of the user's password.
+     *
+     * @param password the new password hash (not the plain password)
+     */
+    public void setPassword(String password) {
+        this.password = password;
     }
 
     /**

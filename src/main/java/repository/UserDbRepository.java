@@ -50,8 +50,13 @@ public class UserDbRepository implements PagingRepository<Long, User> {
         String firstName = rs.getString("first_name");
         String lastName = rs.getString("last_name");
         String email = rs.getString("email");
+        String username = rs.getString("username");
+        String password = rs.getString("password");
 
-        return new User(id, firstName, lastName, email);
+        User user = new User(id, firstName, lastName, email);
+        user.setUsername(username);
+        user.setPassword(password);
+        return user;
     }
 
     @Override
@@ -60,7 +65,7 @@ public class UserDbRepository implements PagingRepository<Long, User> {
             throw new IllegalArgumentException("Id must not be null!");
         }
 
-        String query = "SELECT id, first_name, last_name, email FROM users WHERE id = ?";
+        String query = "SELECT id, first_name, last_name, email, username, password FROM users WHERE id = ?";
 
         try (Connection conn = DriverManager.getConnection(url, username, password);
              PreparedStatement stmt = conn.prepareStatement(query)) {
@@ -91,7 +96,7 @@ public class UserDbRepository implements PagingRepository<Long, User> {
      */
     public List<User> findByNamePrefix(String prefix, int limit) {
         List<User> users = new ArrayList<>();
-        String sql = "SELECT id, first_name, last_name, email\n" +
+        String sql = "SELECT id, first_name, last_name, email, username, password\n" +
                 "FROM users\n" +
                 "WHERE lower(first_name || ' ' || last_name) LIKE ?\n" +
                 "LIMIT ?";
@@ -114,7 +119,7 @@ public class UserDbRepository implements PagingRepository<Long, User> {
     @Override
     public Iterable<User> getAll() {
         List<User> users = new ArrayList<>();
-        String sql = "SELECT id, first_name, last_name, email FROM users";
+        String sql = "SELECT id, first_name, last_name, email, username, password FROM users";
         try (Connection conn = DriverManager.getConnection(url, username, password);
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
@@ -212,7 +217,7 @@ public class UserDbRepository implements PagingRepository<Long, User> {
         }
 
         String countQuery = "SELECT COUNT(*) AS count FROM users";
-        String selectQuery = "SELECT id, first_name, last_name, email FROM users ORDER BY id LIMIT ? OFFSET ?";
+        String selectQuery = "SELECT id, first_name, last_name, email, username, password FROM users ORDER BY id LIMIT ? OFFSET ?";
 
         try (Connection conn = DriverManager.getConnection(url, username, password)) {
             int totalCount = 0;
@@ -263,7 +268,7 @@ public class UserDbRepository implements PagingRepository<Long, User> {
         if (ids.isEmpty()) return new ArrayList<>();
 
         List<User> users = new ArrayList<>();
-        String sql = "SELECT id, first_name, last_name, email FROM users WHERE id = ANY(?)";
+        String sql = "SELECT id, first_name, last_name, email, username, password FROM users WHERE id = ANY(?)";
         try (Connection conn = DriverManager.getConnection(url, username, password);
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             Array idArray = conn.createArrayOf("bigint", ids.toArray());
@@ -278,6 +283,38 @@ public class UserDbRepository implements PagingRepository<Long, User> {
             return users;
         } catch (SQLException e) {
             throw new RepositoryException("Database error while getting users by id", e);
+        }
+    }
+
+    /**
+     * Finds the user with the given username (used for authentication).
+     * <p>
+     * The column {@code username} is unique, so the query uses the index of the
+     * {@code users_username_key} constraint and returns at most one row.
+     *
+     * @param username the username to look for; must not be {@code null} or blank
+     * @return the user with that username, or an empty {@code Optional} if there is none
+     * @throws IllegalArgumentException if {@code username} is {@code null} or blank
+     * @throws RepositoryException      if a database error occurs
+     */
+    public Optional<User> findByUsername(String username) {
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException("Username must not be empty!");
+        }
+
+        String sql = "SELECT id, first_name, last_name, email, username, password FROM users WHERE username = ?";
+
+        try (Connection conn = DriverManager.getConnection(url, this.username, password);
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, username);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(extractUser(rs));
+                }
+                return Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while finding user by username", e);
         }
     }
 
