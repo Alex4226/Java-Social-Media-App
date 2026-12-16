@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="controller.LoginController" spacing="12"
+      stylesheets="@../css/style.css" prefWidth="360">
+    <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
+
+    <VBox spacing="12" styleClass="card">
+        <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+        <Label text="Autentificare" styleClass="title"/>
+
+        <Label text="Username"/>
+        <TextField fx:id="txtUsername" promptText="ex. ana"/>
+
+        <Label text="Parola"/>
+        <PasswordField fx:id="txtPassword" promptText="parola"/>
+
+        <!-- Mesajul de eroare (gol cat timp nu e nicio eroare) -->
+        <Label fx:id="lblError" wrapText="true" style="-fx-text-fill: #c0392b;"/>
+
+        <!-- defaultButton="true": Enter in oricare camp apasa butonul Login -->
+        <Button text="Login" defaultButton="true" maxWidth="Infinity" onAction="#handleLogin"/>
+    </VBox>
+
+    <Button text="Administrare" maxWidth="Infinity" onAction="#handleAdmin"/>
+</VBox>
