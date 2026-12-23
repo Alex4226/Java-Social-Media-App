@@ -116,6 +116,9 @@ public class StartApplication extends Application {
             Stage stage = new Stage();
             stage.setTitle(user.getFirstName() + " " + user.getLastName());
             stage.setScene(scene);
+            stage.setOnCloseRequest(event -> {
+                controller.removeObservers();
+            });
             stage.setOnHidden(event -> userWindows.remove(user.getId()));
             userWindows.put(user.getId(), stage);
             stage.show();

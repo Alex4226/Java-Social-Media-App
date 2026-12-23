@@ -222,6 +222,15 @@ public class UserController {
     }
 
     /**
+     * Stops observing the services. Called when the window closes, so that a closed window
+     * no longer receives events and its controller can be freed from memory.
+     */
+    public void removeObservers() {
+        messageService.removeObserver(messageObserver);
+        requestService.removeObserver(requestObserver);
+    }
+
+    /**
      * Loads the current page of friends of the user into the friends table, through
      * {@link SocialNetworkService#getFriendsOnPage(Long, Pageable)} (one query per page).
      * <p>
@@ -281,9 +290,6 @@ public class UserController {
         CererePrietenie request = tableRequests.getSelectionModel().getSelectedItem();
         runSafely(() -> {
             requestService.acceptRequest(request.getId(), user.getId());
-            // PAS 8a - DE SCRIS: sterge cele 2 reincarcari de mai jos (le face acum observerul, PAS 7)
-            loadFriends();
-            loadRequests();
         });
     }
 
@@ -296,8 +302,6 @@ public class UserController {
         CererePrietenie request = tableRequests.getSelectionModel().getSelectedItem();
         runSafely(() -> {
             requestService.rejectRequest(request.getId(), user.getId());
-            // PAS 8b - DE SCRIS: sterge reincarcarea de mai jos (o face acum observerul, PAS 7)
-            loadRequests();
         });
     }
 
@@ -370,14 +374,20 @@ public class UserController {
     private void handleMessageEvent(MessageEvent event) {
         Message message = event.getMessage();
         Platform.runLater(() -> {
-            // PAS 6 - DE SCRIS (aici, in interiorul lui runLater), in ordine:
-            //   a) daca expeditorul (message.getFrom()) este chiar user -> return;
-            //      (expeditorul si-a adaugat deja mesajul in handleSendMessage; altfel ar aparea de 2 ori)
-            //   b) daca lista de destinatari (message.getTo()) NU contine user -> return;   (nu e pentru mine)
-            //   c) daca chatFriend este null SAU expeditorul nu este chatFriend -> return;
-            //      (e pentru mine, dar din alta conversatie: il vad cand deschid conversatia aceea)
-            //   d) altfel: messageModel.add(message) si listMessages.scrollTo(message)
-            // Userii se compara cu equals (User.equals compara id-urile), nu cu ==.
+            if (message.getFrom().equals(user)) {
+                return; // the sender already added the message in handleSendMessage
+            }
+
+            if (!message.getTo().contains(user)) {
+                return;
+            }
+
+            if (chatFriend == null || !message.getFrom().equals(chatFriend)) {
+                return;
+            }
+
+            messageModel.add(message);
+            listMessages.scrollTo(message);
         });
     }
 
@@ -392,16 +402,29 @@ public class UserController {
     private void handleRequestEvent(FriendRequestEvent event) {
         CererePrietenie request = event.getRequest();
         Platform.runLater(() -> runSafely(() -> {
-            // PAS 7 - DE SCRIS: un switch cu sageti pe event.getType() (ca typeText din RaportController):
-            //   case NEW      -> daca request.getToId() este id-ul lui user:
-            //                    newRequests++, updateNewRequestsLabel(), loadRequests()
-            //   case ACCEPTED -> daca request.getFromId() este id-ul lui user: loadFriends()
-            //                    (am un prieten nou; se reincarca DOAR pagina curenta)
-            //                    daca request.getToId() este id-ul lui user: loadFriends() si loadRequests()
-            //                    (eu am acceptat, din fereastra asta)
-            //   case REJECTED -> daca request.getToId() este id-ul lui user: loadRequests()
-            // Id-urile sunt Long: le compari cu equals, NU cu == (== compara obiectele, nu valorile).
-            // Fiecare case cu mai multe instructiuni intre acolade: case NEW -> { ... }
+            switch (event.getType()) {
+                case NEW -> {
+                    if (request.getToId().equals(user.getId())) {
+                        newRequests++;
+                        updateNewRequestsLabel();
+                        loadRequests();
+                    }
+                }
+                case ACCEPTED -> {
+                    if (request.getFromId().equals(user.getId())) {
+                        loadFriends();
+                    }
+                    if (request.getToId().equals(user.getId())) {
+                        loadFriends();
+                        loadRequests();
+                    }
+                }
+                case REJECTED -> {
+                    if (request.getToId().equals(user.getId())) {
+                        loadRequests();
+                    }
+                }
+            }
         }));
     }
 
