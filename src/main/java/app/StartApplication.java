@@ -29,6 +29,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * JavaFX entry point of the social network application.
@@ -38,6 +40,8 @@ public class StartApplication extends Application {
     private FriendRequestService requestService;
     private RaportService raportService;
     private MessageService messageService;
+    /** The only executor of the application; the messages are sent on its threads. */
+    private ExecutorService executor;
     private int pageSize;
     private Stage adminStage;
     /** The open user windows, by user id (at most one window for each user). */
@@ -81,6 +85,7 @@ public class StartApplication extends Application {
         raportService = new RaportService(userDb, friendshipDb, requestRepository);
         AuthService authService = new AuthService(userDb);
         messageService = new MessageService(factory.createMessageRepository(), service);
+        executor = Executors.newFixedThreadPool(4);
 
         FXMLLoader loader = new FXMLLoader(StartApplication.class.getResource("/views/login-view.fxml"));
         Scene scene = new Scene(loader.load());
@@ -90,6 +95,18 @@ public class StartApplication extends Application {
         stage.setTitle("Social Network - Login");
         stage.setScene(scene);
         stage.show();
+    }
+
+    /**
+     * Stops the executor when the application closes (JavaFX calls this after the last window closes).
+     * The messages that are already being sent are finished; without this, the threads of the
+     * executor would keep the process alive.
+     */
+    @Override
+    public void stop() {
+        if (executor != null) {
+            executor.shutdown();
+        }
     }
 
     /**
@@ -111,7 +128,7 @@ public class StartApplication extends Application {
             FXMLLoader loader = new FXMLLoader(StartApplication.class.getResource("/views/user-view.fxml"));
             Scene scene = new Scene(loader.load(), 980, 620);
             UserController controller = loader.getController();
-            controller.setData(user, service, requestService, messageService, pageSize);
+            controller.setData(user, service, requestService, messageService, executor, pageSize);
 
             Stage stage = new Stage();
             stage.setTitle(user.getFirstName() + " " + user.getLastName());

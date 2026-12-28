@@ -32,15 +32,21 @@ import utils.events.FriendRequestEvent;
 import utils.events.MessageEvent;
 import utils.observer.Observer;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
 import java.util.stream.StreamSupport;
 
 /**
  * Controller of the window of a logged-in user ({@code user-view.fxml}).
  * <p>
  * Unlike the administration window, the user is fixed: it is the user who logged in,
- * given once in {@link #setData(User, SocialNetworkService, FriendRequestService, MessageService, int)}.
+ * given once in {@link #setData(User, SocialNetworkService, FriendRequestService, MessageService, Executor, int)}.
  * The window shows the user's friends one page at a time, the friend requests the user
  * received, a form for sending a new request and the chat with the friend selected in the friends table.
  */
@@ -48,6 +54,7 @@ public class UserController {
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("dd.MM HH:mm");
     private static final int SEARCH_LIMIT = 20;
+    private static final long SEND_DELAY_MS = 3000;
 
     @FXML
     private Label lblUser;
@@ -100,6 +107,7 @@ public class UserController {
     private SocialNetworkService service;
     private FriendRequestService requestService;
     private MessageService messageService;
+    private Executor executor;
     private int pageSize;
 
     private final ObservableList<User> friendsModel = FXCollections.observableArrayList();
@@ -112,6 +120,13 @@ public class UserController {
     private final ObservableList<Message> messageModel = FXCollections.observableArrayList();
     /** The friend whose conversation is shown in the chat, or {@code null} before one is selected. */
     private User chatFriend;
+    /**
+     * The id given to the next message shown before it is saved. These ids are negative, so they
+     * never match an id from the database, and unique, because messages are compared by id.
+     */
+    private long nextTempId = -1;
+    /** The temporary ids of the messages that could not be sent. */
+    private final Set<Long> failedIds = new HashSet<>();
     /** The number of requests received since the user last looked at the requests table. */
     private int newRequests = 0;
 
@@ -124,7 +139,7 @@ public class UserController {
 
     /**
      * Creates the controller. It is called by the {@code FXMLLoader}; the data is given
-     * afterwards with {@link #setData(User, SocialNetworkService, FriendRequestService, MessageService, int)}.
+     * afterwards with {@link #setData(User, SocialNetworkService, FriendRequestService, MessageService, Executor, int)}.
      */
     public UserController() {
     }
@@ -203,14 +218,16 @@ public class UserController {
      * @param service        the social network service (users and friendships)
      * @param requestService the friend request service
      * @param messageService the chat service
+     * @param executor       the executor of the application, on which the messages are sent
      * @param pageSize       the number of friends shown on one page
      */
     public void setData(User user, SocialNetworkService service, FriendRequestService requestService,
-                        MessageService messageService, int pageSize) {
+                        MessageService messageService, Executor executor, int pageSize) {
         this.user = user;
         this.service = service;
         this.requestService = requestService;
         this.messageService = messageService;
+        this.executor = executor;
         this.pageSize = pageSize;
         lblUser.setText(user.getFirstName() + " " + user.getLastName());
         runSafely(() -> {
@@ -348,25 +365,99 @@ public class UserController {
     }
 
     /**
-     * Sends the text from the message field to {@link #chatFriend} and adds the sent message
-     * at the end of the conversation, without reading the conversation again.
+     * Sends the text from the message field to {@link #chatFriend} without blocking the window.
+     * <p>
+     * The message appears at once in the conversation, with a temporary id and the text "se trimite...".
+     * The sending itself runs on the executor; its result is handled by
+     * {@link #showSent(Message, Message)} or {@link #showFailed(Message, Throwable)}.
      * Called by the send button and by Enter in the message field.
      */
     @FXML
     private void handleSendMessage() {
-        runSafely(() -> {
-            Message sent = messageService.sendMessage(user, List.of(chatFriend), txtMessage.getText(), null);
-            messageModel.add(sent);
-            txtMessage.clear();
-            listMessages.scrollTo(sent);
-        });
+        String text = txtMessage.getText();
+        if (text.isBlank()) {
+            return; // nothing to send; the rule itself is checked in MessageService
+        }
+        // Copied here, on the JavaFX thread: chatFriend may change while the message is being sent
+        List<User> receivers = List.of(chatFriend);
+        Message pending = new Message(nextTempId--, user, receivers, text.trim(), LocalDateTime.now(), null);
+        messageModel.add(pending);
+        listMessages.scrollTo(pending);
+        txtMessage.clear();
+
+        CompletableFuture
+                .supplyAsync(() -> {
+                    simulateDelay();
+                    return messageService.sendMessage(user, receivers, text, null);
+                }, executor)
+                .thenAccept(sent -> Platform.runLater(() -> showSent(pending, sent)))
+                .exceptionally(error -> {
+                    Platform.runLater(() -> {
+                        showFailed(pending, error);
+                    });
+                    return null;
+                });
+    }
+
+    /**
+     * Replaces a message shown as "se trimite..." with the saved one, which has its real id and date.
+     * Must be called on the JavaFX thread.
+     *
+     * @param pending the message shown while sending, with a temporary id
+     * @param sent    the message returned by the service
+     */
+    private void showSent(Message pending, Message sent) {
+        int index = messageModel.indexOf(pending);
+        if (index >= 0) {
+            messageModel.set(index, sent);
+        } else {
+            if (sent.getTo().contains(chatFriend) && !messageModel.contains(sent)) {
+                messageModel.add(sent);
+            }
+        }
+    }
+
+    /**
+     * Marks a message as not sent and shows the reason. Must be called on the JavaFX thread.
+     *
+     * @param pending the message shown while sending, with a temporary id
+     * @param error   the error of the asynchronous task
+     */
+    private void showFailed(Message pending, Throwable error) {
+        failedIds.add(pending.getId());
+        listMessages.refresh();
+        MessageAlert.showErrorMessage(getOwner(), "Mesajul nu a fost trimis: " + rootCause(error).getMessage());
+    }
+
+    /**
+     * Makes the sending last {@value #SEND_DELAY_MS} milliseconds, like a slow network.
+     * Must be called only on a thread of the executor, never on the JavaFX thread.
+     */
+    private static void simulateDelay() {
+        try {
+            Thread.sleep(SEND_DELAY_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Trimiterea a fost intrerupta", e);
+        }
+    }
+
+    /**
+     * Returns the original error of an asynchronous task: {@link CompletableFuture} wraps
+     * the exceptions of the previous steps in a {@link CompletionException}.
+     *
+     * @param error the error received by {@code exceptionally}
+     * @return the exception thrown by the task
+     */
+    private static Throwable rootCause(Throwable error) {
+        return error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
     }
 
     /**
      * Observer of the message service. Adds to the open conversation a message received
      * from the friend of that conversation, without reading the conversation again.
      * <p>
-     * It is called on the thread that sent the message (later, a thread of the executor),
+     * It is called on the thread that sent the message (a thread of the executor),
      * so everything, including the checks that read {@link #chatFriend}, runs in {@link Platform#runLater}.
      *
      * @param event the sent message
@@ -437,13 +528,19 @@ public class UserController {
 
     /**
      * Formats a message for the chat list: the sender's first name, the time and the text,
-     * preceded by the replied message on its own line for a reply.
+     * with "se trimite..." or "netrimis" instead of the time for a message that is not saved, preceded by the replied message on its own line for a reply.
      *
      * @param message the message to show
      * @return the text of the list cell
      */
     private String formatMessage(Message message) {
-        String line = message.getFrom().getFirstName() + " (" + message.getDate().format(TIME_FORMAT) + "): " + message.getText();
+        String status;
+        if (message.getId() >= 0) {
+            status = message.getDate().format(TIME_FORMAT);
+        } else {
+            status = failedIds.contains(message.getId()) ? "netrimis" : "se trimite...";
+        }
+        String line = message.getFrom().getFirstName() + " (" + status + "): " + message.getText();
         if (message.getReply() != null) {
             line = "Re: " + message.getReply().getText() + "\n" + line;
         }
