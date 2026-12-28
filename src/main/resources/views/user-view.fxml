@@ -64,6 +64,12 @@
         <ListView fx:id="listMessages" VBox.vgrow="ALWAYS">
             <placeholder><Label text="Niciun mesaj"/></placeholder>
         </ListView>
+        <!-- Reply: "Raspunde" e activ doar pe un mesaj primit; "Anuleaza" apare doar cat timp se raspunde -->
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label fx:id="lblReply" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnCancelReply" text="Anuleaza" onAction="#handleCancelReply" visible="false" minWidth="-Infinity"/>
+            <Button fx:id="btnReply" text="Raspunde" onAction="#handleReply" disable="true" minWidth="-Infinity"/>
+        </HBox>
         <HBox fx:id="boxSend" spacing="8" alignment="CENTER_LEFT" disable="true">
             <TextField fx:id="txtMessage" promptText="Scrie un mesaj + Enter" onAction="#handleSendMessage" HBox.hgrow="ALWAYS"/>
             <Button fx:id="btnSendMessage" text="Trimite" onAction="#handleSendMessage" styleClass="primary"/>

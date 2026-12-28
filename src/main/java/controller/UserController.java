@@ -99,6 +99,12 @@ public class UserController {
     @FXML
     private ListView<Message> listMessages;
     @FXML
+    private Label lblReply;
+    @FXML
+    private Button btnCancelReply;
+    @FXML
+    private Button btnReply;
+    @FXML
     private HBox boxSend;
     @FXML
     private TextField txtMessage;
@@ -120,6 +126,8 @@ public class UserController {
     private final ObservableList<Message> messageModel = FXCollections.observableArrayList();
     /** The friend whose conversation is shown in the chat, or {@code null} before one is selected. */
     private User chatFriend;
+    /** The message the user is replying to, or {@code null} when writing a new message. */
+    private Message replyTo;
     /**
      * The id given to the next message shown before it is saved. These ids are negative, so they
      * never match an id from the database, and unique, because messages are compared by id.
@@ -200,6 +208,9 @@ public class UserController {
                 setText(empty || message == null ? null : formatMessage(message));
             }
         });
+        // "Raspunde" is enabled only while a message that can be replied to is selected
+        listMessages.getSelectionModel().selectedItemProperty().addListener((obs, oldMessage, newMessage) ->
+                btnReply.setDisable(!canReplyTo(newMessage)));
         // Changing the page of friends clears the selection (null): the open conversation stays
         tableFriends.getSelectionModel().selectedItemProperty().addListener((obs, oldFriend, newFriend) -> {
             if (newFriend != null) {
@@ -355,13 +366,64 @@ public class UserController {
 
     /**
      * Shows the conversation between the user and {@link #chatFriend}, read with a single query,
-     * oldest message first, and enables the message field.
+     * oldest message first, and enables the message field. A reply started in the previous
+     * conversation is cancelled.
      */
     private void loadConversation() {
+        handleCancelReply();
+
         lblChatWith.setText("Conversatie cu " + chatFriend.getFirstName() + " " + chatFriend.getLastName());
         messageModel.setAll(messageService.getConversation(user.getId(), chatFriend.getId()));
         boxSend.setDisable(false);
         listMessages.scrollTo(messageModel.size() - 1);
+    }
+
+    /**
+     * Tells whether the user can reply to a message: it must be saved (messages that are being
+     * sent have negative ids) and received by the user, not sent by the user.
+     * <p>
+     * It is used only to enable the reply button; the rule itself is checked in {@link MessageService}.
+     *
+     * @param message the selected message, or {@code null} if nothing is selected
+     * @return {@code true} if the user can reply to it
+     */
+    private boolean canReplyTo(Message message) {
+        if (message == null || message.getId() < 0 || message.getFrom().equals(user)) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Starts a reply to the selected message: the message is shown above the message field
+     * until the reply is sent or cancelled.
+     */
+    @FXML
+    private void handleReply() {
+        replyTo = listMessages.getSelectionModel().getSelectedItem();
+        updateReplyBox();
+        txtMessage.requestFocus();
+    }
+
+    /**
+     * Cancels the current reply, so that the next message is a new one. The written text is kept.
+     */
+    @FXML
+    private void handleCancelReply() {
+        replyTo = null;
+        updateReplyBox();
+    }
+
+    /**
+     * Shows which message is being replied to and the cancel button, or hides them
+     * when {@link #replyTo} is {@code null}.
+     */
+    private void updateReplyBox() {
+        boolean replying = replyTo != null;
+        lblReply.setText(replying
+                ? "Raspunzi lui " + replyTo.getFrom().getFirstName() + ": " + replyTo.getText()
+                : "");
+        btnCancelReply.setVisible(replying);
     }
 
     /**
@@ -380,15 +442,17 @@ public class UserController {
         }
         // Copied here, on the JavaFX thread: chatFriend may change while the message is being sent
         List<User> receivers = List.of(chatFriend);
-        Message pending = new Message(nextTempId--, user, receivers, text.trim(), LocalDateTime.now(), null);
+        Message reply = replyTo;
+        Message pending = new Message(nextTempId--, user, receivers, text.trim(), LocalDateTime.now(), reply);
         messageModel.add(pending);
         listMessages.scrollTo(pending);
         txtMessage.clear();
+        handleCancelReply();
 
         CompletableFuture
                 .supplyAsync(() -> {
                     simulateDelay();
-                    return messageService.sendMessage(user, receivers, text, null);
+                    return messageService.sendMessage(user, receivers, text, reply);
                 }, executor)
                 .thenAccept(sent -> Platform.runLater(() -> showSent(pending, sent)))
                 .exceptionally(error -> {
