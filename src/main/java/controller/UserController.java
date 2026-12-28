@@ -22,6 +22,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
@@ -214,13 +215,9 @@ public class UserController {
         tableRequests.setItems(requestModel);
         btnAccept.disableProperty().bind(tableRequests.getSelectionModel().selectedItemProperty().isNull());
         btnReject.disableProperty().bind(tableRequests.getSelectionModel().selectedItemProperty().isNull());
-        // Looking at the requests (clicking the table) clears the "new requests" indicator
-        tableRequests.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
-            if (isFocused) {
-                newRequests = 0;
-                updateNewRequestsLabel();
-            }
-        });
+        // Clicking the requests table clears the "new requests" indicator. The focus is not used for this:
+        // the table gets it back every time the window becomes active, before the user sees the indicator
+        tableRequests.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> clearNewRequests());
 
         comboReceiver.setItems(receiverModel);
         comboReceiver.setConverter(new StringConverter<>() {
@@ -665,6 +662,14 @@ public class UserController {
     }
 
     /**
+     * Marks the received requests as seen, so the "Cereri noi (n)" indicator disappears.
+     */
+    private void clearNewRequests() {
+        newRequests = 0;
+        updateNewRequestsLabel();
+    }
+
+    /**
      * Shows "Cereri noi (n)" next to the requests title, or nothing when there are no new requests.
      */
     private void updateNewRequestsLabel() {
@@ -673,7 +678,8 @@ public class UserController {
 
     /**
      * Formats a message for the chat list: the sender's first name, the time and the text,
-     * with "se trimite..." or "netrimis" instead of the time for a message that is not saved, preceded by the replied message on its own line for a reply.
+     * with "se trimite..." or "netrimis" instead of the time for a message that is not saved,
+     * preceded by the replied message on its own line for a reply.
      *
      * @param message the message to show
      * @return the text of the list cell

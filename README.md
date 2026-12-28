@@ -1,4 +1,73 @@
 ========================================================================
+LABORATOR 9 - MAP: OBSERVER SI CONCURENTA
+Retea de Socializare - autentificare, chat si notificari in timp real
+========================================================================
+
+1. RULARE
+------------------------------------------------------------------------
+- Baza de date: scripturile de la LABORATOR 8 (mai jos), apoi, in ordine:
+    1) sql/lab9_auth.sql      - coloanele username (unic) si password
+    2) VACUUM ANALYZE users;  - rulat separat, nu in acelasi bloc
+    3) sql/lab9_messages.sql  - tabelele messages, message_recipients
+    4) sql/demo_lab9.sql      - datele de demo, re-rulabil
+  Daca se ruleaza din nou demo_lab8.sql, userii de demo sunt recreati fara
+  cont, deci se ruleaza din nou lab9_auth.sql si demo_lab9.sql.
+- Aplicatia:   ./gradlew run
+- Testele:     ./gradlew test
+- Javadoc:     ./gradlew javadoc  (rezultatul in build/docs/javadoc)
+- Conturi: ana, bogdan, carmen, ... (userii de demo) si user<id> pentru
+  userii din seed (ex. user9833); parola tuturor: parola123.
+
+2. FERESTRE
+------------------------------------------------------------------------
+- Login: ramane deschisa, ca sa se poata autentifica mai multi utilizatori.
+  Butonul Administrare deschide fereastra din laboratoarele 7 si 8.
+- Fereastra utilizatorului (una pentru fiecare utilizator autentificat):
+  prietenii paginat, cererile primite, trimiterea unei cereri si chat-ul.
+- Chat: click pe un prieten deschide conversatia.
+    - bifele din coloana "+" trimit mesajul si altor prieteni; raman
+      bifate la schimbarea paginii si se golesc dupa trimitere;
+    - Raspunde e activ doar pe un mesaj primit; raspunsul merge doar la
+      prietenul din conversatie si apare cu "Re: ...".
+
+3. OBSERVER
+------------------------------------------------------------------------
+| Eveniment          | Emis de              | Cand                       | Cine reactioneaza                    |
+|--------------------|----------------------|----------------------------|--------------------------------------|
+| MessageEvent       | MessageService       | dupa salvarea mesajului    | destinatarul: adauga mesajul in      |
+|                    |                      |                            | conversatia deschisa, fara recitire  |
+| FriendRequestEvent | FriendRequestService | NEW                        | destinatarul: "Cereri noi (n)"       |
+|                    |                      | ACCEPTED                   | ambii: reincarca pagina de prieteni  |
+|                    |                      | REJECTED                   | destinatarul: reincarca cererile     |
+------------------------------------------------------------------------
+- Fiecare fereastra ignora evenimentele care nu o privesc.
+- La inchidere (setOnCloseRequest) controller-ul apeleaza removeObserver.
+  Observerii sunt campuri, ca sa fie scos exact obiectul inregistrat.
+- Listele de observeri sunt CopyOnWriteArrayList: notificarile vin de pe
+  firele executorului, iar ferestrele se inchid pe firul JavaFX.
+
+4. TRIMITEREA ASINCRONA
+------------------------------------------------------------------------
+- Un singur ExecutorService (4 fire), creat in StartApplication.start() si
+  oprit cu shutdown() in stop().
+- CompletableFuture.supplyAsync(..., executor) asteapta 3 secunde si
+  salveaza mesajul; rezultatul e tratat in thenAccept, erorile in
+  exceptionally. Nu se foloseste get() sau join().
+- Mesajul apare imediat cu "se trimite...", apoi cu ora trimiterii. La
+  eroare (ex. baza de date oprita) apare "netrimis" si un MessageAlert.
+- Interfata se modifica doar pe firul JavaFX, prin Platform.runLater.
+
+5. REGULI SI BAZA DE DATE
+------------------------------------------------------------------------
+- Regulile sunt in service, nu in controller: AuthService verifica parola
+  (hash SHA-256), MessageService verifica destinatarii (doar prieteni),
+  textul nevid si ca se raspunde doar la un mesaj primit.
+- Mesajul si destinatarii lui se salveaza intr-o singura tranzactie.
+- Conversatia dintre doi utilizatori se citeste cu un singur SELECT,
+  ordonat dupa data, cu tot cu destinatari si mesajul la care se raspunde.
+
+
+========================================================================
 LABORATOR 8 - MAP: RAPOARTE, STREAM-URI SI TESTE MOCKITO
 Retea de Socializare - volum mare de date (500k useri, 5M prietenii)
 ========================================================================
