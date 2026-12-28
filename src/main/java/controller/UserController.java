@@ -5,16 +5,19 @@ import domain.Message;
 import domain.User;
 import domain.validators.ValidationException;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
@@ -34,12 +37,15 @@ import utils.observer.Observer;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 /**
@@ -61,6 +67,8 @@ public class UserController {
 
     @FXML
     private TableView<User> tableFriends;
+    @FXML
+    private TableColumn<User, User> colFriendExtra;
     @FXML
     private TableColumn<User, String> colFriendFirstName;
     @FXML
@@ -105,6 +113,8 @@ public class UserController {
     @FXML
     private Button btnReply;
     @FXML
+    private Label lblExtraReceivers;
+    @FXML
     private HBox boxSend;
     @FXML
     private TextField txtMessage;
@@ -128,6 +138,11 @@ public class UserController {
     private User chatFriend;
     /** The message the user is replying to, or {@code null} when writing a new message. */
     private Message replyTo;
+    /**
+     * The friends ticked in the friends table, who receive the next message besides {@link #chatFriend}.
+     * They are kept here and not in the table, because the table holds only the current page.
+     */
+    private final Set<User> extraReceivers = new LinkedHashSet<>();
     /**
      * The id given to the next message shown before it is saved. These ids are negative, so they
      * never match an id from the database, and unique, because messages are compared by id.
@@ -161,6 +176,27 @@ public class UserController {
      */
     @FXML
     public void initialize() {
+        colFriendExtra.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue()));
+        colFriendExtra.setCellFactory(column -> new TableCell<>() {
+            private final CheckBox checkBox = new CheckBox();
+
+            {
+                checkBox.setOnAction(event -> toggleExtraReceiver(getItem(), checkBox.isSelected()));
+            }
+
+            @Override
+            protected void updateItem(User friend, boolean empty) {
+                super.updateItem(friend, empty);
+                if (empty || friend == null) {
+                    setGraphic(null);
+                    return;
+                }
+                checkBox.setSelected(extraReceivers.contains(friend));
+                // The friend of the open conversation always receives the message; a reply goes only to them
+                checkBox.setDisable(chatFriend == null || friend.equals(chatFriend) || replyTo != null);
+                setGraphic(checkBox);
+            }
+        });
         colFriendFirstName.setCellValueFactory(new PropertyValueFactory<>("firstName"));
         colFriendLastName.setCellValueFactory(new PropertyValueFactory<>("lastName"));
         colFriendEmail.setCellValueFactory(new PropertyValueFactory<>("email"));
@@ -367,10 +403,11 @@ public class UserController {
     /**
      * Shows the conversation between the user and {@link #chatFriend}, read with a single query,
      * oldest message first, and enables the message field. A reply started in the previous
-     * conversation is cancelled.
+     * conversation is cancelled and the ticked friends are cleared.
      */
     private void loadConversation() {
         handleCancelReply();
+        clearExtraReceivers();
 
         lblChatWith.setText("Conversatie cu " + chatFriend.getFirstName() + " " + chatFriend.getLastName());
         messageModel.setAll(messageService.getConversation(user.getId(), chatFriend.getId()));
@@ -396,10 +433,12 @@ public class UserController {
 
     /**
      * Starts a reply to the selected message: the message is shown above the message field
-     * until the reply is sent or cancelled.
+     * until the reply is sent or cancelled. A reply goes only to {@link #chatFriend}, because the
+     * other friends may not have received the original message, so the ticked friends are cleared.
      */
     @FXML
     private void handleReply() {
+        clearExtraReceivers();
         replyTo = listMessages.getSelectionModel().getSelectedItem();
         updateReplyBox();
         txtMessage.requestFocus();
@@ -424,10 +463,49 @@ public class UserController {
                 ? "Raspunzi lui " + replyTo.getFrom().getFirstName() + ": " + replyTo.getText()
                 : "");
         btnCancelReply.setVisible(replying);
+        tableFriends.refresh(); // the check boxes are disabled during a reply
     }
 
     /**
-     * Sends the text from the message field to {@link #chatFriend} without blocking the window.
+     * Adds a friend to the extra receivers of the next message, or removes them.
+     * Called when a check box of the friends table is clicked.
+     *
+     * @param friend   the friend on the row of the check box
+     * @param selected {@code true} if the check box is now ticked
+     */
+    private void toggleExtraReceiver(User friend, boolean selected) {
+        if (selected) {
+            extraReceivers.add(friend);
+        } else {
+            extraReceivers.remove(friend);
+        }
+        updateExtraReceiversLabel();
+    }
+
+    /**
+     * Unticks all the friends, on every page.
+     */
+    private void clearExtraReceivers() {
+        extraReceivers.clear();
+        updateExtraReceiversLabel();
+        tableFriends.refresh();
+    }
+
+    /**
+     * Shows the names of the extra receivers above the message field, or hides the label if there are none.
+     */
+    private void updateExtraReceiversLabel() {
+        String names = extraReceivers.stream()
+                .map(friend -> friend.getFirstName() + " " + friend.getLastName())
+                .collect(Collectors.joining(", "));
+        lblExtraReceivers.setText("Trimiti si catre: " + names);
+        lblExtraReceivers.setVisible(!extraReceivers.isEmpty());
+        lblExtraReceivers.setManaged(!extraReceivers.isEmpty());
+    }
+
+    /**
+     * Sends the text from the message field to {@link #chatFriend} and to the ticked friends,
+     * as a single message, without blocking the window.
      * <p>
      * The message appears at once in the conversation, with a temporary id and the text "se trimite...".
      * The sending itself runs on the executor; its result is handled by
@@ -440,14 +518,17 @@ public class UserController {
         if (text.isBlank()) {
             return; // nothing to send; the rule itself is checked in MessageService
         }
-        // Copied here, on the JavaFX thread: chatFriend may change while the message is being sent
-        List<User> receivers = List.of(chatFriend);
+        // Copied here, on the JavaFX thread: the receivers and the reply may change while the message is being sent
+        List<User> receivers = new ArrayList<>();
+        receivers.add(chatFriend);
+        receivers.addAll(extraReceivers);
         Message reply = replyTo;
         Message pending = new Message(nextTempId--, user, receivers, text.trim(), LocalDateTime.now(), reply);
         messageModel.add(pending);
         listMessages.scrollTo(pending);
         txtMessage.clear();
         handleCancelReply();
+        clearExtraReceivers();
 
         CompletableFuture
                 .supplyAsync(() -> {

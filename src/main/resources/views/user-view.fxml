@@ -15,6 +15,8 @@
         <Label text="PRIETENI" styleClass="section"/>
         <TableView fx:id="tableFriends" prefHeight="130" VBox.vgrow="ALWAYS">
             <columns>
+                <!-- Bifa: mesajul urmator ajunge si la acest prieten -->
+                <TableColumn fx:id="colFriendExtra" text="+" prefWidth="36" minWidth="36" maxWidth="36" sortable="false" resizable="false" style="-fx-alignment: CENTER;"/>
                 <TableColumn fx:id="colFriendFirstName" text="Prenume" prefWidth="110"/>
                 <TableColumn fx:id="colFriendLastName" text="Nume" prefWidth="110"/>
                 <TableColumn fx:id="colFriendEmail" text="Email" prefWidth="180"/>
@@ -70,6 +72,7 @@
             <Button fx:id="btnCancelReply" text="Anuleaza" onAction="#handleCancelReply" visible="false" minWidth="-Infinity"/>
             <Button fx:id="btnReply" text="Raspunde" onAction="#handleReply" disable="true" minWidth="-Infinity"/>
         </HBox>
+        <Label fx:id="lblExtraReceivers" wrapText="true" visible="false" managed="false"/>
         <HBox fx:id="boxSend" spacing="8" alignment="CENTER_LEFT" disable="true">
             <TextField fx:id="txtMessage" promptText="Scrie un mesaj + Enter" onAction="#handleSendMessage" HBox.hgrow="ALWAYS"/>
             <Button fx:id="btnSendMessage" text="Trimite" onAction="#handleSendMessage" styleClass="primary"/>
