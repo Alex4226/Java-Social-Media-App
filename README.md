@@ -9,9 +9,10 @@ Retea de Socializare - autentificare, chat si notificari in timp real
     1) sql/lab9_auth.sql      - coloanele username (unic) si password
     2) VACUUM ANALYZE users;  - rulat separat, nu in acelasi bloc
     3) sql/lab9_messages.sql  - tabelele messages, message_recipients
-    4) sql/demo_lab9.sql      - datele de demo, re-rulabil
+    4) sql/demo_lab9.sql      - aduce datele de demo la starea initiala;
+                                se ruleaza inainte de fiecare demo
   Daca se ruleaza din nou demo_lab8.sql, userii de demo sunt recreati fara
-  cont, deci se ruleaza din nou lab9_auth.sql si demo_lab9.sql.
+  cont; demo_lab9.sql le reface conturile.
 - Aplicatia:   ./gradlew run
 - Testele:     ./gradlew test
 - Javadoc:     ./gradlew javadoc  (rezultatul in build/docs/javadoc)
@@ -65,6 +66,15 @@ Retea de Socializare - autentificare, chat si notificari in timp real
 - Mesajul si destinatarii lui se salveaza intr-o singura tranzactie.
 - Conversatia dintre doi utilizatori se citeste cu un singur SELECT,
   ordonat dupa data, cu tot cu destinatari si mesajul la care se raspunde.
+
+6. DATE DE DEMO (sql/demo_lab9.sql)
+------------------------------------------------------------------------
+- Ana: 4 prieteni (Bogdan, Carmen, Dan, Irina), 2 pagini la page.size=3;
+  cerere primita, in asteptare, de la Elena.
+- Conversatia Ana - Bogdan: 4 mesaje, dintre care 2 raspunsuri si un mesaj
+  trimis si lui Carmen.
+- Gabriela: cerere in asteptare de la Ana; dupa ce o accepta, Ana ii poate
+  scrie.
 
 
 ========================================================================
